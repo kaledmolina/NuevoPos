@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { scrollBehavior } from "@/lib/reduced-motion"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Zap } from "lucide-react"
 
@@ -824,7 +825,7 @@ export default function ApiDocsView() {
   const scrollToHeading = (id: string) => {
     const el = document.getElementById(id)
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" })
+      el.scrollIntoView({ behavior: scrollBehavior(), block: "start" })
     }
   }
 

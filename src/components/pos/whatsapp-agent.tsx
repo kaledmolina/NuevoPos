@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { apiFetch } from "@/lib/api"
 import { useAppStore, type BranchItem } from "@/lib/store"
 import { formatCurrency, formatDateTime } from "@/lib/format"
+import { scrollBehavior } from "@/lib/reduced-motion"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -559,10 +560,10 @@ export default function WhatsAppAgentView() {
     if (el) {
       el.scrollTo({
         top: el.scrollHeight + 1000,
-        behavior: smooth ? "smooth" : "auto",
+        behavior: smooth ? scrollBehavior() : "auto",
       })
     } else {
-      chatScrollRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" })
+      chatScrollRef.current?.scrollIntoView({ behavior: smooth ? scrollBehavior() : "auto" })
     }
   }, [])
 

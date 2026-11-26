@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef } from "react"
+import { prefersReducedMotion } from "@/lib/reduced-motion"
 
 export type ParticlesColorScheme = "mono" | "emerald" | "violet"
 
@@ -123,12 +124,10 @@ export function ParticlesCanvas({
 
     let frameCount = 0
     // Con movimiento reducido se pinta un unico fotograma estatico
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const reducedMotion = prefersReducedMotion()
 
     const render = (timestamp: number) => {
-      if (!prefersReducedMotion) animationFrameId = requestAnimationFrame(render)
+      if (!reducedMotion) animationFrameId = requestAnimationFrame(render)
 
       // FPS cap
       const elapsed = timestamp - lastFrameTime
@@ -233,7 +232,7 @@ export function ParticlesCanvas({
       }
     }
 
-    if (prefersReducedMotion) {
+    if (reducedMotion) {
       render(1000)
     } else {
       animationFrameId = requestAnimationFrame(render)

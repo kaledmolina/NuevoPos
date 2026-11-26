@@ -61,6 +61,7 @@ import {
   IconCalculator,
 } from "@tabler/icons-react"
 import { cn } from "@/lib/utils"
+import { enter } from "@/lib/motion"
 
 import LoginScreen from "@/components/pos/login"
 import LandingPage from "@/components/pos/landing"
@@ -1320,9 +1321,7 @@ function BootSplash() {
             />
           ))}
         <motion.div
-          initial={reduceMotion ? false : { scale: 0.85, opacity: 0 }}
-          animate={reduceMotion ? undefined : { scale: 1, opacity: 1 }}
-          transition={reduceMotion ? undefined : { type: "spring", stiffness: 260, damping: 18 }}
+          {...enter(reduceMotion, { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1 }, { type: "spring", stiffness: 260, damping: 18 })}
           className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-950 text-white shadow-2xl shadow-zinc-900/20 dark:bg-white dark:text-zinc-950 dark:shadow-white/10"
         >
           <svg viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor" aria-hidden="true">
@@ -1334,9 +1333,7 @@ function BootSplash() {
       {/* Nombre + barra de progreso + mensaje visible */}
       <motion.div
         aria-hidden="true"
-        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-        animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-        transition={reduceMotion ? undefined : { delay: 0.1, duration: 0.4 }}
+        {...enter(reduceMotion, { opacity: 0, y: 8 }, { opacity: 1, y: 0 }, { delay: 0.1, duration: 0.4 })}
         className="mt-6 flex flex-col items-center"
       >
         <p className="text-lg font-black tracking-tight">
@@ -1359,10 +1356,7 @@ function BootSplash() {
           <AnimatePresence mode="wait">
             <motion.p
               key={messageIndex}
-              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-              animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-              exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={reduceMotion ? undefined : { duration: 0.25 }}
+              {...enter(reduceMotion, { opacity: 0, y: 6 }, { opacity: 1, y: 0 }, { duration: 0.25 }, { opacity: 0, y: -6 })}
               className="text-xs font-medium text-muted-foreground"
             >
               {messages[messageIndex]}

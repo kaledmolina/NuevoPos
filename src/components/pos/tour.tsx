@@ -14,6 +14,7 @@ import {
   Smartphone, MapPin, Check,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { scrollBehavior } from "@/lib/reduced-motion"
 
 export const TOUR_STORAGE_KEY_PREFIX = "pos-tour-done-"
 
@@ -360,7 +361,7 @@ export default function TourGuide() {
         }
 
         // En móvil, hacer scroll suave asegurando que no se tape con barras fijas
-        el.scrollIntoView({ behavior: "smooth", block: "center" })
+        el.scrollIntoView({ behavior: scrollBehavior(), block: "center" })
         return
       }
     }
