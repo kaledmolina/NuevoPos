@@ -379,6 +379,7 @@ function getRubroLabel(rubro: string) {
 }
 
 export default function Home() {
+  const reduceMotion = useReducedMotion() ?? false
   const hydrated = useAppStore((s) => s.hydrated)
   const hydrate = useAppStore((s) => s.hydrate)
   const role = useAppStore((s) => s.role)
@@ -971,10 +972,7 @@ export default function Home() {
           <AnimatePresence mode="wait">
             <motion.div
               key={view}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              {...enter(reduceMotion, { opacity: 0, y: 8 }, { opacity: 1, y: 0 }, { duration: 0.18, ease: "easeOut" }, { opacity: 0, y: -8 })}
               className="min-h-full w-full min-w-0 flex flex-col"
             >
               {view === "superadmin" && role === "superadmin" && (userEmail === "kaledmoly@gmail.com" || userName === "Superadmin Kaled") && <SuperadminPanel />}
