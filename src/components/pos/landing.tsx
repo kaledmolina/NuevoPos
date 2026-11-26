@@ -2083,60 +2083,62 @@ export default function LandingPage() {
               Tu POS Conectado a Agentes de IA en Tiempo Real
             </h2>
             <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
-              OmniPOS es el primer sistema de punto de venta con un <strong className="text-zinc-400">Servidor MCP nativo</strong>. Conéctalo a Claude Desktop, Cursor o tus propios asistentes para que consulten saldos, despachen pedidos o auditen la caja en lenguaje natural.
+              OmniPOS es el primer sistema de punto de venta con un <strong className="text-zinc-900 dark:text-white">Servidor MCP nativo</strong>. Conéctalo a Claude Desktop, Cursor o tus propios asistentes para que consulten saldos, despachen pedidos o auditen la caja en lenguaje natural.
             </p>
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-12 gap-8 items-center">
             {/* Visual Chat Mockup */}
-            <div className="md:col-span-1 lg:col-span-7 rounded-3xl border border-zinc-800 bg-zinc-950 p-5 sm:p-7 shadow-2xl space-y-4 text-white">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-7 w-7 rounded-lg bg-zinc-950 dark:bg-white flex items-center justify-center text-white dark:text-zinc-950 font-bold text-xs">
+            <div className="md:col-span-1 lg:col-span-7 rounded-3xl border border-zinc-800 bg-linear-to-b from-zinc-900 to-zinc-950 p-5 sm:p-7 shadow-2xl shadow-zinc-950/25 space-y-4 text-white">
+              <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="h-7 w-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-zinc-950 font-bold text-xs">
                     AI
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-white">Agente Administrativo OmniPOS</p>
-                    <p className="text-[10px] text-zinc-200 font-mono">● Conectado a base de datos (11 tools activas)</p>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white truncate">Agente Administrativo OmniPOS</p>
+                    <p className="text-[10px] text-zinc-400 font-mono truncate">
+                      <span className="text-emerald-400">●</span> Conectado a base de datos (11 tools activas)
+                    </p>
                   </div>
                 </div>
-                <Badge variant="outline" className="border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 text-[10px]">
+                <span className="hidden sm:inline-flex shrink-0 items-center rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-mono text-zinc-300">
                   JSON-RPC 2.0 stdio
-                </Badge>
+                </span>
               </div>
 
               {/* Conversación interactiva simulada */}
               <div className="space-y-3 font-mono text-xs">
                 {/* Mensaje 1: Humano */}
-                <div className="bg-zinc-800/80 p-3 rounded-2xl rounded-tr-xs text-zinc-200 max-w-md ml-auto border border-zinc-700/50">
-                  <span className="text-zinc-700 dark:text-zinc-300 text-[10px] block font-sans font-bold mb-0.5">Administrador:</span>
+                <div className="bg-zinc-800 p-3 rounded-2xl rounded-tr-sm text-zinc-100 max-w-md ml-auto border border-white/5">
+                  <span className="text-zinc-400 text-[10px] block font-sans font-bold mb-0.5">Administrador:</span>
                   "¿Cuánto vendimos hoy y cuánta plata en efectivo debe haber en la caja?"
                 </div>
 
                 {/* Mensaje 1: Respuesta Agente */}
-                <div className="bg-zinc-950 p-3.5 rounded-2xl rounded-tl-xs text-zinc-300 max-w-lg border border-zinc-300 dark:border-zinc-700 space-y-2">
-                  <div className="flex items-center gap-2 text-zinc-400 text-[10px] font-sans font-bold">
-                    <span>⚡ Ejecutó: pos_get_cash_status()</span>
-                    <span className="text-zinc-500">· 2ms</span>
+                <div className="bg-zinc-900 p-3.5 rounded-2xl rounded-tl-sm text-zinc-300 max-w-lg border border-white/10 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-sans font-bold">
+                    <span className="text-emerald-400">⚡ pos_get_cash_status()</span>
+                    <span className="text-zinc-500 font-mono">2ms</span>
                   </div>
                   <p className="font-sans leading-relaxed text-xs">
-                    Hoy se completaron <strong className="text-white">14 ventas</strong>. En efectivo ingresaron <strong className="text-zinc-200">$385.000 COP</strong> y la base inicial fue de <strong className="text-white">$100.000 COP</strong>. En la gaveta debe haber exactamente <strong className="text-zinc-200 font-bold">$485.000 COP</strong>.
+                    Hoy se completaron <strong className="text-white">14 ventas</strong>. En efectivo ingresaron <strong className="text-white">$385.000 COP</strong> y la base inicial fue de <strong className="text-white">$100.000 COP</strong>. En la gaveta debe haber exactamente <strong className="text-emerald-300 font-bold">$485.000 COP</strong>.
                   </p>
                 </div>
 
                 {/* Mensaje 2: Humano */}
-                <div className="bg-zinc-800/80 p-3 rounded-2xl rounded-tr-xs text-zinc-200 max-w-md ml-auto border border-zinc-700/50">
-                  <span className="text-zinc-700 dark:text-zinc-300 text-[10px] block font-sans font-bold mb-0.5">Administrador:</span>
+                <div className="bg-zinc-800 p-3 rounded-2xl rounded-tr-sm text-zinc-100 max-w-md ml-auto border border-white/5">
+                  <span className="text-zinc-400 text-[10px] block font-sans font-bold mb-0.5">Administrador:</span>
                   "Asigna el pedido PED-20261105-1001 al domiciliario Andrés y ponlo en camino."
                 </div>
 
                 {/* Mensaje 2: Respuesta Agente */}
-                <div className="bg-zinc-950 p-3.5 rounded-2xl rounded-tl-xs text-zinc-300 max-w-lg border border-zinc-300 dark:border-zinc-700 space-y-2">
-                  <div className="flex items-center gap-2 text-zinc-200 text-[10px] font-sans font-bold">
-                    <span>✓ Ejecutó: pos_assign_order_driver(PED-1001, "Andrés")</span>
+                <div className="bg-zinc-900 p-3.5 rounded-2xl rounded-tl-sm text-zinc-300 max-w-lg border border-white/10 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-sans font-bold">
+                    <span className="text-emerald-400">✓ pos_assign_order_driver(PED-1001, "Andrés")</span>
                   </div>
                   <p className="font-sans leading-relaxed text-xs">
-                    Listo. El pedido <strong className="text-white">PED-20261105-1001</strong> fue asignado a <strong className="text-white">Andrés Repartidor</strong> y su estado cambió inmediatamente a <span className="text-zinc-200 font-bold">'en_camino'</span>.
+                    Listo. El pedido <strong className="text-white">PED-20261105-1001</strong> fue asignado a <strong className="text-white">Andrés Repartidor</strong> y su estado cambió inmediatamente a <span className="text-emerald-300 font-bold">'en_camino'</span>.
                   </p>
                 </div>
               </div>
@@ -2144,39 +2146,45 @@ export default function LandingPage() {
 
             {/* Beneficios & Call To Action */}
             <div className="md:col-span-1 lg:col-span-5 space-y-6">
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 space-y-1.5">
-                  <h4 className="font-bold text-white text-sm flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-zinc-200 shrink-0" />
+              <div className="space-y-3">
+                <div className="group p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 shadow-xs space-y-1.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700">
+                  <h4 className="font-bold text-zinc-900 dark:text-white text-sm flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-white/10">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-zinc-950 dark:text-zinc-100" />
+                    </span>
                     Sin interfaces complicadas
                   </h4>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed pl-8">
                     Tú o tus supervisores pueden pedir información financiera, consultar inventario o registrar abonos simplemente enviando un mensaje de texto.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 space-y-1.5">
-                  <h4 className="font-bold text-white text-sm flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-zinc-200 shrink-0" />
+                <div className="group p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 shadow-xs space-y-1.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700">
+                  <h4 className="font-bold text-zinc-900 dark:text-white text-sm flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-white/10">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-zinc-950 dark:text-zinc-100" />
+                    </span>
                     11 Herramientas Oficiales
                   </h4>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed pl-8">
                     Ventas del día, búsqueda de productos, despacho de repartidores, arqueo de gaveta, cobro de fiados y cálculo de rentabilidad neta.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 space-y-1.5">
-                  <h4 className="font-bold text-white text-sm flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-zinc-200 shrink-0" />
+                <div className="group p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 shadow-xs space-y-1.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700">
+                  <h4 className="font-bold text-zinc-900 dark:text-white text-sm flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-white/10">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-zinc-950 dark:text-zinc-100" />
+                    </span>
                     Compatible con Claude, Cursor y Antigravity
                   </h4>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed pl-8">
                     Configuración en 1 solo clic copiando el bloque JSON provisto en nuestro portal de desarrolladores.
                   </p>
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+              <div className="pt-1 flex flex-col sm:flex-row items-center gap-3">
                 <Link
                   href="/docs"
                   className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-zinc-950 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 shadow-md flex items-center justify-center gap-2 transition-all hover:scale-105 cursor-pointer"
@@ -2186,7 +2194,7 @@ export default function LandingPage() {
                 </Link>
                 <a
                   href="#credentials"
-                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold border border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:border-zinc-400 dark:hover:border-zinc-600 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   Probar Demo del POS
                 </a>
