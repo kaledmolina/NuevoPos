@@ -406,4 +406,18 @@ html {
   .reveal { animation: none; opacity: 1; transform: none; }
   .marquee-track { animation: none; }
   .btn-shine::after { display: none; }
+
+  /* Cualquier animación o transición de CSS pasa a ser instantánea:
+     entradas (animate-in) de landing, login y panel, animate-pulse,
+     popovers/diálogos de Radix, acordeones, etc. Los indicadores de
+     progreso con animate-spin se dejan girando: son movimiento esencial. */
+  *:not(.animate-spin),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
 }

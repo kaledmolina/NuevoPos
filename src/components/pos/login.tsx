@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import Image from "next/image"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { useAppStore } from "@/lib/store"
 import { type Role, ROLE_CONFIG } from "@/lib/permissions"
 import { apiFetch } from "@/lib/api"
@@ -51,6 +51,7 @@ const RUBRO_OPTIONS = [
 ]
 
 export default function LoginScreen() {
+  const reduceMotion = useReducedMotion() ?? false
   const login = useAppStore((s) => s.login)
   const setShowLanding = useAppStore((s) => s.setShowLanding)
 
@@ -397,9 +398,9 @@ export default function LoginScreen() {
         {/* Encabezado con Logo y Marca */}
         <div className="text-center mb-6">
                       <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 350, damping: 25 }}
+            initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
+            animate={reduceMotion ? undefined : { scale: 1, opacity: 1 }}
+            transition={reduceMotion ? undefined : { type: "spring", stiffness: 350, damping: 25 }}
             className="inline-flex h-14 w-14 sm:h-16 sm:w-16 lg:hidden items-center justify-center rounded-2xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-xl shadow-black/10 ring-2 ring-zinc-300/30 dark:ring-zinc-700/30 mb-3"
           >
             <Zap className="h-7 w-7 fill-white dark:fill-zinc-950" />
@@ -473,10 +474,10 @@ export default function LoginScreen() {
           {authMode === "login" && (
             <motion.div
               key="login"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.25 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 15 }}
+              animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -15 }}
+              transition={reduceMotion ? undefined : { duration: 0.25 }}
             >
               <Card className="shadow-xl shadow-black/5 border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md">
                 <CardContent className="p-6 sm:p-7 space-y-5">
@@ -591,10 +592,10 @@ export default function LoginScreen() {
                       <AnimatePresence>
                         {showNumpad && (
                           <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.2 }}
+                            initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                            animate={reduceMotion ? undefined : { opacity: 1, height: "auto" }}
+                            exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                            transition={reduceMotion ? undefined : { duration: 0.2 }}
                             className="pt-2 overflow-hidden"
                           >
                             <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 space-y-2.5">
@@ -735,10 +736,10 @@ export default function LoginScreen() {
           {authMode === "register" && (
             <motion.div
               key="register"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.25 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 15 }}
+              animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -15 }}
+              transition={reduceMotion ? undefined : { duration: 0.25 }}
             >
               <Card className="shadow-xl shadow-black/5 border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md">
                 <CardContent className="p-6 sm:p-7 space-y-5">

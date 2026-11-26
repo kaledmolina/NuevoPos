@@ -122,9 +122,13 @@ export function ParticlesCanvas({
     })
 
     let frameCount = 0
+    // Con movimiento reducido se pinta un unico fotograma estatico
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     const render = (timestamp: number) => {
-      animationFrameId = requestAnimationFrame(render)
+      if (!prefersReducedMotion) animationFrameId = requestAnimationFrame(render)
 
       // FPS cap
       const elapsed = timestamp - lastFrameTime
@@ -229,7 +233,11 @@ export function ParticlesCanvas({
       }
     }
 
-    animationFrameId = requestAnimationFrame(render)
+    if (prefersReducedMotion) {
+      render(1000)
+    } else {
+      animationFrameId = requestAnimationFrame(render)
+    }
 
     return () => {
       window.removeEventListener("resize", handleResize)

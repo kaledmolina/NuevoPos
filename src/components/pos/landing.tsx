@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from "react"
 import Link from "next/link"
-import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion"
+import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from "framer-motion"
 import { ParticlesCanvas } from "./particles-canvas"
 import { useAppStore } from "@/lib/store"
 import { Button } from "@/components/ui/button"
@@ -324,6 +324,7 @@ const BRAND_LOGOS = [
 ]
 
 export default function LandingPage() {
+  const reduceMotion = useReducedMotion() ?? false
   const setShowLanding = useAppStore((s) => s.setShowLanding)
   const login = useAppStore((s) => s.login)
 
@@ -353,9 +354,9 @@ export default function LandingPage() {
   const [mobileExpandedGroup, setMobileExpandedGroup] = useState<string | null>("producto")
   const [isScrolled, setIsScrolled] = useState(false)
   const { scrollY } = useScroll()
-  const heroParallaxY = useTransform(scrollY, [0, 500], [0, 35])
-  const mockupParallaxY = useTransform(scrollY, [0, 800], [0, -45])
-  const bgParallaxY = useTransform(scrollY, [0, 800], [0, 20])
+  const heroParallaxY = useTransform(scrollY, [0, 500], [0, reduceMotion ? 0 : 35])
+  const mockupParallaxY = useTransform(scrollY, [0, 800], [0, reduceMotion ? 0 : -45])
+  const bgParallaxY = useTransform(scrollY, [0, 800], [0, reduceMotion ? 0 : 20])
   // Scroll progress bar (springified for smoothness)
   const [hoveredNav, setHoveredNav] = useState<string | null>(null)
   const [activeNav, setActiveNav] = useState("home")
@@ -631,8 +632,8 @@ export default function LandingPage() {
       {/* ========================================================= */}
       <header className="fixed top-0 left-0 right-0 z-50 flex flex-col items-center px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none transition-all">
         <motion.div
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
+          initial={reduceMotion ? false : { y: -20, opacity: 0 }}
+          animate={reduceMotion ? undefined : { y: 0, opacity: 1 }}
           transition={{ type: "spring", stiffness: 320, damping: 28 }}
           className={cn(
             "pointer-events-auto w-full transition-all duration-300 flex items-center justify-between",
@@ -698,8 +699,8 @@ export default function LandingPage() {
                           key="hoverBg"
                           layoutId="hoverBgGroup"
                           className="absolute inset-0 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 -z-10"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
+                          initial={reduceMotion ? false : { opacity: 0 }}
+                          animate={reduceMotion ? undefined : { opacity: 1 }}
                           exit={{ opacity: 0 }}
                           transition={{ duration: 0.15 }}
                         />
@@ -718,8 +719,8 @@ export default function LandingPage() {
                   <AnimatePresence>
                     {isOpen && (
                       <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.97 }}
+                        animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 6, scale: 0.97 }}
                         transition={{ duration: 0.16, ease: "easeOut" }}
                         className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50 w-80 sm:w-[380px]"
@@ -789,8 +790,8 @@ export default function LandingPage() {
                         key="hoverBg"
                         layoutId="hoverBgDirect"
                         className="absolute inset-0 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 -z-10"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
+                        initial={reduceMotion ? false : { opacity: 0 }}
+                        animate={reduceMotion ? undefined : { opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.15 }}
                       />
@@ -857,8 +858,8 @@ export default function LandingPage() {
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
+              initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.96 }}
+              animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.96 }}
               transition={{ duration: 0.2 }}
               className="pointer-events-auto mx-auto w-full max-w-sm mt-2 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-2xl p-4 space-y-2"
@@ -952,7 +953,7 @@ export default function LandingPage() {
         {/* Animated gradient background */}
         <motion.div
           className="absolute inset-0 -z-10 opacity-60 dark:opacity-40 pointer-events-none"
-          animate={{ backgroundPosition: ["0% 0%", "100% 100%", "0% 0%"] }}
+          animate={reduceMotion ? undefined : { backgroundPosition: ["0% 0%", "100% 100%", "0% 0%"] }}
           transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
           style={{
             background: "linear-gradient(135deg, #f8fafc 0%, #e2e8f0 50%, #f8fafc 100%)",
@@ -961,7 +962,7 @@ export default function LandingPage() {
         />
         <motion.div
           className="absolute inset-0 -z-10 opacity-0 dark:opacity-100 pointer-events-none"
-          animate={{ backgroundPosition: ["0% 0%", "100% 100%", "0% 0%"] }}
+          animate={reduceMotion ? undefined : { backgroundPosition: ["0% 0%", "100% 100%", "0% 0%"] }}
           transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
           style={{
             background: "linear-gradient(135deg, #09090b 0%, #18181b 50%, #09090b 100%)",
@@ -973,8 +974,8 @@ export default function LandingPage() {
 
           {/* Badge Pill Superior (Estilo del Referente) */}
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 15 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
             className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 px-4 py-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs mb-6 backdrop-blur-md"
           >
@@ -989,8 +990,9 @@ export default function LandingPage() {
             <motion.span
               className="inline"
               variants={heroWordContainerVariants}
-              initial="hidden"
+              initial={reduceMotion ? false : "hidden"}
               animate="visible"
+              transition={reduceMotion ? { duration: 0 } : undefined}
             >
               {["Hacemos", "la", "Gestión", "de", "tu", "Empresa"].map((word, i) => (
                 <motion.span
@@ -1015,8 +1017,9 @@ export default function LandingPage() {
             <motion.span
               className="inline"
               variants={heroWordContainerVariants}
-              initial="hidden"
+              initial={reduceMotion ? false : "hidden"}
               animate="visible"
+              transition={reduceMotion ? { duration: 0 } : undefined}
             >
               {["Más", "Fácil", "&", "Rentable"].map((word, i) => (
                 <motion.span
@@ -1033,8 +1036,8 @@ export default function LandingPage() {
 
           {/* Subtítulo descriptivo con tipografía balanceada */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
             className="mt-6 text-base sm:text-lg text-zinc-700 dark:text-zinc-300 max-w-2xl mx-auto leading-relaxed font-normal"
           >
@@ -1043,8 +1046,8 @@ export default function LandingPage() {
 
           {/* Botones de acción principales (Estilo Pill Elegante) */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.6 }}
             className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5"
           >
@@ -1072,8 +1075,8 @@ export default function LandingPage() {
 
           {/* Fila Horizontal de Pastillas / Categorías (Exacto como en la imagen de referencia) */}
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 15 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.75 }}
             className="mt-8 flex flex-wrap items-center justify-center gap-2 sm:gap-3"
           >
@@ -1099,8 +1102,8 @@ export default function LandingPage() {
           {/* ========================================================= */}
           <motion.div
             id="mockup-interactive"
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 40 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.35 }}
             style={{ y: mockupParallaxY }}
             className="mt-14 relative mx-auto max-w-6xl xl:max-w-7xl text-left scroll-mt-28"
@@ -1410,8 +1413,8 @@ export default function LandingPage() {
 
             {/* Micro badges flotantes con métricas en las esquinas */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+              animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }}
               transition={{ delay: 0.6 }}
               className="hidden xl:flex absolute -bottom-16 left-2 items-center gap-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 shadow-xl ring-1 ring-zinc-900/10 dark:ring-white/10 hover:scale-105 transition-transform"
             >
@@ -1425,8 +1428,8 @@ export default function LandingPage() {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+              animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }}
               transition={{ delay: 0.7 }}
               className="hidden xl:flex absolute -bottom-16 right-2 items-center gap-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 shadow-xl ring-1 ring-zinc-900/10 dark:ring-white/10 hover:scale-105 transition-transform"
             >
@@ -2038,8 +2041,8 @@ export default function LandingPage() {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeRubroData.id}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 15 }}
+              animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.3 }}
               className="grid md:grid-cols-2 lg:grid-cols-12 gap-8 items-center bg-white dark:bg-zinc-900 p-6 sm:p-8 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm"
@@ -2776,10 +2779,10 @@ export default function LandingPage() {
                   <AnimatePresence initial={false}>
                     {isOpen && (
                       <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
+                        initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                        animate={reduceMotion ? undefined : { height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: "easeInOut" }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: "easeInOut" }}
                         className="overflow-hidden"
                       >
                         <div className="px-5 pb-5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed border-t border-zinc-100 dark:border-zinc-800 pt-3">
