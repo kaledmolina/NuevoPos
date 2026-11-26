@@ -52,7 +52,7 @@ import {
   IconBrandWhatsapp,
   IconTrash,
   IconAlertTriangle,
-  IconLoader2,
+
   IconLock,
   IconCrown,
   IconMail,
@@ -613,12 +613,7 @@ export default function Home() {
 
   // Pantalla de carga mientras se hidrata la sesión
   if (!hydrated) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background">
-        <IconLoader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Cargando sistema…</p>
-      </div>
-    )
+    return <BootSplash />
   }
 
   // Si no hay sesión, mostrar login o landing
@@ -675,7 +670,7 @@ export default function Home() {
   const initials = (userName ?? "?").slice(0, 2).toUpperCase()
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="animate-in fade-in flex h-screen overflow-hidden bg-background duration-300">
       {/* Sidebar desktop */}
       <aside className={cn(
         "hidden lg:flex flex-col shrink-0 bg-sidebar border-r border-sidebar-border h-screen overflow-hidden shadow-xs transition-[width] duration-200 ease-in-out",
@@ -1264,6 +1259,99 @@ export default function Home() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pantalla de carga (splash) mientras se hidrata la sesión
+// ─────────────────────────────────────────────────────────────────────────────
+function BootSplash() {
+  const messages = [
+    "Conectando con tu negocio…",
+    "Cargando inventario, caja y turnos…",
+    "Preparando tu punto de venta…",
+  ]
+  const [messageIndex, setMessageIndex] = useState(0)
+
+  useEffect(() => {
+    const id = setInterval(() => setMessageIndex((i) => (i + 1) % messages.length), 1600)
+    return () => clearInterval(id)
+  }, [])
+
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-white text-zinc-950 dark:bg-black dark:text-white">
+      {/* Fondo: retícula sutil + halo que respira */}
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute inset-0 bg-[radial-gradient(#e4e4e7_1px,transparent_1px)] opacity-70 [background-size:28px_28px] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] dark:opacity-40" />
+        <motion.div
+          animate={{ opacity: [0.45, 0.85, 0.45], scale: [1, 1.08, 1] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-300/25 blur-[120px] dark:bg-zinc-600/25"
+        />
+      </div>
+
+      {/* Marca con anillos de pulso */}
+      <div className="relative flex h-28 w-28 items-center justify-center">
+        {[0, 0.9].map((delay) => (
+          <motion.span
+            key={delay}
+            initial={{ opacity: 0.4, scale: 0.75 }}
+            animate={{ opacity: [0.4, 0], scale: [0.75, 1.55] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: "easeOut", delay }}
+            className="absolute inset-4 rounded-full border border-zinc-400/60 dark:border-zinc-500/60"
+          />
+        ))}
+        <motion.div
+          initial={{ scale: 0.85, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 260, damping: 18 }}
+          className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-950 text-white shadow-2xl shadow-zinc-900/20 dark:bg-white dark:text-zinc-950 dark:shadow-white/10"
+        >
+          <svg viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor" aria-hidden="true">
+            <path d="M13.1 2.2 4.6 13.1c-.3.4 0 1 .5 1H10l-1 7.4c-.1.7.7 1 1.1.5l8.3-10.9c.3-.4 0-1-.5-1H14l1-7.3c.1-.6-.6-.9-1-.6Z" />
+          </svg>
+        </motion.div>
+      </div>
+
+      {/* Nombre + barra indeterminada + mensaje rotativo */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1, duration: 0.4 }}
+        className="mt-6 flex flex-col items-center"
+      >
+        <p className="text-lg font-black tracking-tight">
+          Omni<span className="text-zinc-500 dark:text-zinc-400">POS</span>
+        </p>
+
+        <div className="relative mt-4 h-[3px] w-52 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <motion.div
+            className="h-full w-1/2 rounded-full bg-zinc-950 dark:bg-white"
+            animate={{ x: ["-110%", "230%"] }}
+            transition={{ duration: 1.15, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </div>
+
+        <div className="mt-3 h-5">
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={messageIndex}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.25 }}
+              className="text-xs font-medium text-muted-foreground"
+            >
+              {messages[messageIndex]}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+      </motion.div>
+
+      <p className="absolute bottom-6 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-600">
+        Punto de venta · Inventario · Caja
+      </p>
     </div>
   )
 }

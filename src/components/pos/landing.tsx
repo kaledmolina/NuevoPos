@@ -1,9 +1,8 @@
 "use client"
 
 import { useState, useMemo, useEffect, useRef } from "react"
-import Image from "next/image"
 import Link from "next/link"
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from "framer-motion"
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion"
 import { ParticlesCanvas } from "./particles-canvas"
 import { useAppStore } from "@/lib/store"
 import { Button } from "@/components/ui/button"
@@ -11,53 +10,20 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
   Shield, ShoppingCart, ArrowRight, ArrowLeft, Check, Package, Truck,
-  Users, Building2, ReceiptText, Wallet, BarChart3, Lock, Play, BookOpen,
-  TrendingUp, Boxes, AlertTriangle, CalendarClock, Plus, Search, ScanLine,
-  CheckCircle2, DollarSign, Sparkles, Menu, X, ArrowLeftRight, Store,
-  Pill, Hammer, Shirt, ShoppingBag, HardDrive, Printer, Layers, HelpCircle,
-  ChevronRight, ChevronDown, Laptop, Smartphone, UtensilsCrossed, Coffee,
-  Flame, Percent, CircleCheck, Star, ExternalLink, RefreshCw, Zap, Crown,
+  Users, ReceiptText, Wallet, BarChart3, Play, BookOpen,
+  TrendingUp, Search,
+  CheckCircle2, Sparkles, Menu, X, ArrowLeftRight, Store,
+  Pill, Hammer, Shirt, ShoppingBag, HardDrive, Printer, Layers,
+  ChevronRight, ChevronDown, UtensilsCrossed, Coffee,
+  Flame, Percent, Star, ExternalLink, Zap,
   Copy, CheckCheck
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { toast } from "sonner"
 
-// ── Custom hook: count up animation ──────────────────────────────────
-function useCountUp(target: number, duration = 1.4) {
-  const [value, setValue] = useState(0)
-  const ref = useRef(false)
-
-  const start = () => {
-    if (ref.current) return
-    ref.current = true
-    const startTime = performance.now()
-    const tick = (now: number) => {
-      const progress = Math.min((now - startTime) / (duration * 1000), 1)
-      // ease-out cubic
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setValue(Math.round(eased * target))
-      if (progress < 1) requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }
-
-  return { value, start }
-}
 
 // ── Framer Motion variants ────────────────────────────────────────────
-const cardContainerVariants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.1, delayChildren: 0.05 },
-  },
-}
-
-const cardItemVariants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
-}
-
 // Word-by-word clip-path reveal variants
 const heroWordContainerVariants = {
   hidden: {},
@@ -386,13 +352,11 @@ export default function LandingPage() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const [mobileExpandedGroup, setMobileExpandedGroup] = useState<string | null>("producto")
   const [isScrolled, setIsScrolled] = useState(false)
-  const { scrollY, scrollYProgress } = useScroll()
+  const { scrollY } = useScroll()
   const heroParallaxY = useTransform(scrollY, [0, 500], [0, 35])
   const mockupParallaxY = useTransform(scrollY, [0, 800], [0, -45])
   const bgParallaxY = useTransform(scrollY, [0, 800], [0, 20])
   // Scroll progress bar (springified for smoothness)
-  const rawProgress = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 })
-  const progressWidth = useTransform(rawProgress, [0, 1], ["0%", "100%"])
   const [hoveredNav, setHoveredNav] = useState<string | null>(null)
   const [activeNav, setActiveNav] = useState("home")
 
@@ -403,6 +367,45 @@ export default function LandingPage() {
     }
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
+  }, [])
+
+  // Progreso de lectura: escribe el transform directamente en el DOM
+  // (sin setState en cada scroll, por lo que no re-renderiza la landing)
+  const progressRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = progressRef.current
+    if (!el) return
+    const paint = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+      el.style.transform = `scaleX(${ratio})`
+    }
+    paint()
+    window.addEventListener("scroll", paint, { passive: true })
+    window.addEventListener("resize", paint, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", paint)
+      window.removeEventListener("resize", paint)
+    }
+  }, [])
+
+  // Resalta automáticamente el enlace de navegación de la sección visible
+  useEffect(() => {
+    const ids = ["home", "features", "rubros", "ia-mcp", "pricing", "guia", "credentials", "faq"]
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const current = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        if (current) setActiveNav(current.target.id)
+      },
+      { rootMargin: "-40% 0px -45% 0px", threshold: [0, 0.2, 0.5, 1] }
+    )
+    ids.forEach((id) => {
+      const el = document.getElementById(id)
+      if (el) observer.observe(el)
+    })
+    return () => observer.disconnect()
   }, [])
 
   // FAQ desplegables
@@ -584,9 +587,11 @@ export default function LandingPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-zinc-950 dark:text-zinc-100 transition-colors duration-200 selection:bg-zinc-900 selection:text-white dark:selection:bg-white dark:selection:text-zinc-950 relative">
+    <div className="animate-in fade-in min-h-screen bg-white duration-500 dark:bg-black text-zinc-950 dark:text-zinc-100 transition-colors selection:bg-zinc-900 selection:text-white dark:selection:bg-white dark:selection:text-zinc-950 relative">
       
       {/* Interactive Floating Particles & Ambient Mesh */}
+      {/* Barra de progreso de lectura, alineada al borde superior */}
+      <div ref={progressRef} aria-hidden="true" className="scroll-progress" />
       <ParticlesCanvas particleCount={70} connectDistance={135} colorScheme="violet" className="fixed inset-0 pointer-events-none -z-10" />
       <div className="fixed inset-0 pointer-events-none overflow-hidden -z-20">
         <div className="absolute inset-0 bg-[radial-gradient(#e4e4e7_1px,transparent_1px)] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:28px_28px] opacity-70 dark:opacity-40" />
@@ -638,12 +643,6 @@ export default function LandingPage() {
             isScrolled && "bg-white/95 dark:bg-zinc-950/95 border-zinc-300 dark:border-zinc-700 shadow-xl"
           )}
         >
-          {/* Scroll progress bar at bottom of navbar */}
-          <motion.div
-            className="absolute bottom-0 left-0 h-[2px] rounded-full bg-zinc-950 dark:bg-white origin-left"
-            style={{ width: progressWidth }}
-          />
-
           {/* Columna 1 (Izquierda): Logo y Marca */}
           <div className="flex-1 flex items-center justify-start">
             <a
@@ -685,7 +684,7 @@ export default function LandingPage() {
                     type="button"
                     onClick={() => setOpenDropdown(isOpen ? null : grp.id)}
                     className={cn(
-                      "relative px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors flex items-center gap-1.5 select-none cursor-pointer z-10",
+                      "relative whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors flex items-center gap-1.5 select-none cursor-pointer z-10",
                       isOpen || isHovered
                         ? "text-zinc-950 dark:text-zinc-100"
                         : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
@@ -697,7 +696,7 @@ export default function LandingPage() {
                       {(isHovered || isOpen) && (
                         <motion.span
                           key="hoverBg"
-                          layoutId="hoverBg"
+                          layoutId="hoverBgGroup"
                           className="absolute inset-0 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 -z-10"
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
@@ -781,14 +780,14 @@ export default function LandingPage() {
                   onMouseEnter={() => setHoveredNav(item.id)}
                   onMouseLeave={() => setHoveredNav(null)}
                   onClick={() => setActiveNav(item.id)}
-                  className="relative px-3.5 py-1.5 text-xs font-semibold rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors select-none z-10"
+                  className="relative whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors select-none z-10"
                 >
                   {/* Shared hover background */}
                   <AnimatePresence>
                     {isItemHovered && (
                       <motion.span
                         key="hoverBg"
-                        layoutId="hoverBg"
+                        layoutId="hoverBgDirect"
                         className="absolute inset-0 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 -z-10"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -821,7 +820,7 @@ export default function LandingPage() {
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               onClick={goLogin}
-              className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               Iniciar Sesión
             </motion.button>
@@ -835,7 +834,7 @@ export default function LandingPage() {
               <Button
                 size="sm"
                 onClick={goLogin}
-                className="rounded-full px-4 py-1.5 text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 shadow-sm h-8 cursor-pointer flex items-center gap-1.5"
+                className="btn-shine whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 shadow-sm h-8 cursor-pointer flex items-center gap-1.5"
               >
                 <span>Probar Gratis</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -847,6 +846,7 @@ export default function LandingPage() {
               className="lg:hidden p-1.5 rounded-full text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Menú de navegación"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -861,7 +861,7 @@ export default function LandingPage() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.96 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-auto w-full max-w-sm mt-2 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-2xl p-4 space-y-2"
+              className="pointer-events-auto mx-auto w-full max-w-sm mt-2 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-2xl p-4 space-y-2"
             >
               <div className="space-y-1.5">
                 {NAV_DROPDOWNS.map((grp) => {
@@ -980,8 +980,8 @@ export default function LandingPage() {
           >
             <span className="flex h-2 w-2 rounded-full bg-zinc-950 dark:bg-white animate-pulse" />
             <span className="font-bold text-zinc-950 dark:text-white">Tu Plataforma de Gestión Comercial</span>
-            <span className="text-zinc-400">·</span>
-            <span className="text-zinc-600 dark:text-zinc-300">POS & Agentes IA en Tiempo Real</span>
+            <span className="hidden sm:inline text-zinc-400">·</span>
+            <span className="hidden sm:inline text-zinc-600 dark:text-zinc-300">POS & Agentes IA en Tiempo Real</span>
           </motion.div>
 
           {/* Headline con word-by-word clip-path reveal */}
@@ -1051,7 +1051,7 @@ export default function LandingPage() {
             <Button
               size="lg"
               onClick={goLogin}
-              className="w-full sm:w-auto h-12 px-8 rounded-full text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 shadow-md transition-all hover:scale-105 active:scale-[0.96] cursor-pointer flex items-center justify-center gap-2"
+              className="btn-shine w-full sm:w-auto h-12 px-8 rounded-full text-sm font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 shadow-md transition-all hover:scale-105 active:scale-[0.96] cursor-pointer flex items-center justify-center gap-2"
             >
               <span>Comenzar Ahora</span>
               <ArrowRight className="h-4 w-4" />
@@ -1103,7 +1103,7 @@ export default function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.35 }}
             style={{ y: mockupParallaxY }}
-            className="mt-14 relative mx-auto max-w-6xl xl:max-w-7xl text-left"
+            className="mt-14 relative mx-auto max-w-6xl xl:max-w-7xl text-left scroll-mt-28"
           >
             {/* Glow sutil debajo del contenedor del mockup */}
             <div className="absolute -inset-1 rounded-3xl bg-zinc-500/10 blur-xl opacity-40 -z-10" />
@@ -1125,19 +1125,19 @@ export default function LandingPage() {
                   <div className="flex items-center gap-1.5">
                     <Zap className="h-4 w-4 text-zinc-950 dark:text-zinc-100 fill-zinc-950 dark:fill-white" />
                     <span className="font-bold text-sm tracking-tight text-zinc-800 dark:text-white">OmniPOS</span>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-md bg-zinc-950 dark:bg-white dark:text-zinc-950/10 text-zinc-950 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800">v2.0 Demo</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-zinc-950 text-white dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700">v2.0 Demo</span>
                   </div>
                 </div>
 
                 {/* Buscador de productos del mockup */}
-                <div className="relative flex-1 max-w-xs">
+                <div className="relative order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:max-w-xs">
                   <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                   <input
                     type="text"
                     placeholder="Buscar producto..."
                     value={mockSearch}
                     onChange={(e) => setMockSearch(e.target.value)}
-                    className="w-full rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-zinc-950 dark:ring-white"
+                                              className="w-full rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-zinc-950 dark:focus:ring-white"
                   />
                 </div>
 
@@ -1163,7 +1163,7 @@ export default function LandingPage() {
               </div>
 
           {/* Cuerpo del Mockup: Categorías + Catálogo + Detalle de Orden */}
-              <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-zinc-100 dark:divide-zinc-800 max-h-[520px] lg:max-h-[480px] overflow-hidden">
+              <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-zinc-100 dark:divide-zinc-800 lg:max-h-[480px] lg:overflow-hidden">
                 
                 {/* 1. Categorías laterales izquierdas (exacto como en la imagen) */}
                 <div className="lg:col-span-2 p-3 bg-zinc-50/40 dark:bg-zinc-900/40 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible lg:overflow-y-auto scrollbar-none"
@@ -1244,7 +1244,7 @@ export default function LandingPage() {
                     <span className="text-[11px] text-zinc-950 dark:text-zinc-100 font-medium hidden sm:inline">Demostración en Vivo</span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[280px] sm:max-h-[340px] lg:max-h-[380px] overflow-y-auto pr-1 scroll-thin">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[370px] sm:max-h-[340px] lg:max-h-[380px] overflow-y-auto pr-1 scroll-thin">
                     {filteredProducts.map((prod) => {
                       const count = mockCart[prod.id] || 0
                       return (
@@ -1334,7 +1334,7 @@ export default function LandingPage() {
                     </div>
 
                     {/* Lista de artículos en la orden */}
-                    <div className="space-y-1.5 max-h-[150px] lg:max-h-[190px] overflow-y-auto pr-1 scroll-thin">
+                    <div className="space-y-1.5 max-h-[170px] lg:max-h-[190px] overflow-y-auto pr-1 scroll-thin">
                       {Object.keys(mockCart).length === 0 ? (
                         <div className="py-8 text-center text-xs text-muted-foreground">
                           El pedido está vacío. Haz clic en un producto para agregarlo.
@@ -1413,7 +1413,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.6 }}
-              className="hidden md:flex absolute -bottom-5 -left-4 items-center gap-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 shadow-xl ring-1 ring-zinc-900/10 dark:ring-white/10 hover:scale-105 transition-transform"
+              className="hidden xl:flex absolute -bottom-16 left-2 items-center gap-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 shadow-xl ring-1 ring-zinc-900/10 dark:ring-white/10 hover:scale-105 transition-transform"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 shadow-xs">
                 <TrendingUp className="h-5 w-5" />
@@ -1428,7 +1428,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.7 }}
-              className="hidden md:flex absolute -top-5 -right-4 items-center gap-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 shadow-xl ring-1 ring-zinc-900/10 dark:ring-white/10 hover:scale-105 transition-transform"
+              className="hidden xl:flex absolute -bottom-16 right-2 items-center gap-2.5 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-3 shadow-xl ring-1 ring-zinc-900/10 dark:ring-white/10 hover:scale-105 transition-transform"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 shadow-xs">
                 <CheckCircle2 className="h-5 w-5" />
@@ -1445,7 +1445,7 @@ export default function LandingPage() {
       </section>
 
       {/* ========================================================= */}
-      {/* 3. SOCIAL PROOF / LOGOS DE CONFIANZA                      */}
+      {/* 3. SOCIAL PROOF / LOGOS DE CONFIANZA (MARQUEE)            */}
       {/* ========================================================= */}
       <section className="relative z-10 py-10 border-y border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-950/60 backdrop-blur-sm">
         <div className="mx-auto max-w-6xl xl:max-w-7xl px-4 sm:px-6 text-center">
@@ -1453,13 +1453,19 @@ export default function LandingPage() {
             Con la confianza de cientos de comercios, minimarkets y droguerías en la región
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-14 opacity-90 hover:opacity-100 transition-opacity">
-            {BRAND_LOGOS.map((brand, i) => (
-              <div key={i} className="flex items-center gap-2 text-zinc-800 dark:text-zinc-200 font-bold text-sm tracking-tight">
-                <span className="text-lg">{brand.icon}</span>
-                <span>{brand.name}</span>
-              </div>
-            ))}
+          <div className="marquee-mask relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+            <div className="marquee-track flex w-max items-center">
+              {[...BRAND_LOGOS, ...BRAND_LOGOS].map((brand, i) => (
+                <div
+                  key={`${brand.name}-${i}`}
+                  aria-hidden={i >= BRAND_LOGOS.length}
+                  className="flex items-center gap-2 whitespace-nowrap pr-8 sm:pr-14 font-bold text-sm tracking-tight text-zinc-700 dark:text-zinc-300 transition-colors hover:text-zinc-950 dark:hover:text-white"
+                >
+                  <span className="text-lg">{brand.icon}</span>
+                  <span>{brand.name}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -1468,7 +1474,7 @@ export default function LandingPage() {
       {/* 3.1 DECLARACIÓN DE VALOR & 3 MICRO-CARACTERÍSTICAS         */}
       {/* ========================================================= */}
       <section className="relative z-10 py-20 sm:py-28 px-4 sm:px-6 max-w-6xl xl:max-w-7xl mx-auto text-center space-y-12">
-        <div className="space-y-4 max-w-3xl mx-auto">
+        <div className="reveal space-y-4 max-w-3xl mx-auto">
           <p className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-zinc-950 dark:text-white leading-[1.2] tracking-tight">
             Administra y optimiza{" "}
             <span className="text-zinc-950 dark:text-white font-black underline decoration-zinc-950/40 dark:decoration-white/40 decoration-4 underline-offset-4">
@@ -1482,7 +1488,7 @@ export default function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 text-left">
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:shadow-md hover:border-zinc-400 dark:hover:border-zinc-600 transition-all space-y-2.5">
+          <div className="reveal p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:-translate-y-1 hover:shadow-lg hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-300 space-y-2.5">
             <div className="h-10 w-10 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white flex items-center justify-center border border-zinc-200 dark:border-zinc-700 shadow-2xs">
               <Zap className="h-5 w-5" />
             </div>
@@ -1492,7 +1498,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:shadow-md hover:border-zinc-400 dark:hover:border-zinc-600 transition-all space-y-2.5">
+          <div className="reveal p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:-translate-y-1 hover:shadow-lg hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-300 space-y-2.5">
             <div className="h-10 w-10 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 flex items-center justify-center border border-zinc-200 dark:border-zinc-700 shadow-2xs">
               <Layers className="h-5 w-5" />
             </div>
@@ -1502,7 +1508,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:shadow-md hover:border-zinc-400 dark:hover:border-zinc-600 transition-all space-y-2.5">
+          <div className="reveal p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:-translate-y-1 hover:shadow-lg hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-300 space-y-2.5">
             <div className="h-10 w-10 rounded-2xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center shadow-2xs">
               <Users className="h-5 w-5" />
             </div>
@@ -1520,8 +1526,8 @@ export default function LandingPage() {
       <section className="relative z-10 py-12 sm:py-16 px-4 sm:px-6">
         <div className="mx-auto max-w-6xl rounded-3xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 p-6 sm:p-12 shadow-sm space-y-10">
           
-          <div className="text-center max-w-xl mx-auto space-y-2">
-            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-white flex items-center justify-center gap-2">
+          <div className="reveal text-center max-w-xl mx-auto space-y-2">
+            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-balance text-zinc-900 dark:text-white">
               Solución en Múltiples{" "}
               <span className="inline-flex items-center justify-center h-7 w-7 sm:h-9 sm:w-9 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-sm align-middle text-xs font-bold">
                 <Layers className="h-4 w-4" />
@@ -1536,7 +1542,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Tarjeta 1: Colaboradores & Arqueos */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-5">
+            <div className="reveal p-6 sm:p-8 rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shadow-sm hover:shadow-md transition-shadow space-y-5">
               <div className="p-4 rounded-2xl bg-zinc-100/70 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 space-y-3">
                 <div className="flex items-center justify-between text-xs font-bold text-zinc-700 dark:text-zinc-300">
                   <span>Colaboradores & Caja</span>
@@ -1568,7 +1574,7 @@ export default function LandingPage() {
             </div>
 
             {/* Tarjeta 2: Finanzas & Utilidad Real */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-xs space-y-5">
+            <div className="reveal p-6 sm:p-8 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-xs hover:shadow-md transition-shadow space-y-5">
               <div className="p-4 rounded-2xl bg-zinc-50/70 dark:bg-zinc-950/60 border border-zinc-100 dark:border-zinc-800/80 space-y-3">
                 <div className="flex items-center justify-between text-xs font-bold text-zinc-700 dark:text-zinc-300">
                   <span>Métricas de Rentabilidad</span>
@@ -1603,11 +1609,11 @@ export default function LandingPage() {
       {/* 3.3 SIMPLIFICA TU PRODUCTIVIDAD (ECOSISTEMA & MCP)        */}
       {/* ========================================================= */}
       <section className="relative z-10 py-20 px-4 sm:px-6 text-center space-y-8">
-        <div className="max-w-xl mx-auto space-y-2">
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-white flex items-center justify-center gap-2">
+        <div className="reveal max-w-xl mx-auto space-y-2">
+          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-balance text-zinc-900 dark:text-white">
             Simplifica tu{" "}
             <span className="inline-flex items-center justify-center h-7 w-7 sm:h-9 sm:w-9 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-sm align-middle text-xs font-bold">
-              <Zap className="h-4 w-4 fill-white" />
+              <Zap className="h-4 w-4 fill-white dark:fill-zinc-950" />
             </span>{" "}
             Productividad con IA
           </h2>
@@ -1647,12 +1653,12 @@ export default function LandingPage() {
       {/* 3.4 LO QUE DICEN NUESTROS CLIENTES (TESTIMONIAL ELEGANTE)  */}
       {/* ========================================================= */}
       <section className="relative z-10 py-16 sm:py-20 px-4 sm:px-6">
-        <div className="mx-auto max-w-4xl space-y-8">
+        <div className="reveal mx-auto max-w-4xl space-y-8">
           <div className="text-center space-y-1">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white flex items-center justify-center gap-2">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-balance text-zinc-900 dark:text-white">
               Lo que Dicen{" "}
               <span className="inline-flex items-center justify-center h-6 w-6 sm:h-8 sm:w-8 rounded-xl bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shadow-sm align-middle text-xs font-bold">
-                <Star className="h-3.5 w-3.5 fill-white" />
+                <Star className="h-3.5 w-3.5 fill-white dark:fill-zinc-950" />
               </span>{" "}
               de Nosotros
             </h2>
@@ -1706,10 +1712,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 4. SECCIÓN SPOTLIGHT DE CARACTERÍSTICAS (ESTILO CLAPOS)   */}
       {/* ========================================================= */}
-      <section id="features" className="relative z-10 py-20 sm:py-28 px-4 sm:px-6">
+      <section id="features" className="relative z-10 py-20 sm:py-28 px-4 sm:px-6 scroll-mt-24">
         <div className="mx-auto max-w-6xl">
           
-          <div className="text-center max-w-2xl mx-auto mb-16">
+          <div className="reveal text-center max-w-2xl mx-auto mb-16">
             <span className="text-xs font-extrabold tracking-widest text-zinc-950 dark:text-zinc-100 uppercase">
               CARACTERÍSTICAS OMNIPOS
             </span>
@@ -1726,7 +1732,7 @@ export default function LandingPage() {
             
             {/* Columna izquierda: Información y Checklist */}
             <div className="md:col-span-1 lg:col-span-6 space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-950 dark:text-zinc-100 dark:text-zinc-200 px-3 py-1 text-xs font-bold">
+              <div className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-950 dark:text-zinc-200 px-3 py-1 text-xs font-bold">
                 <Package className="h-4 w-4" /> GESTIÓN INTELIGENTE
               </div>
 
@@ -1861,7 +1867,7 @@ export default function LandingPage() {
                         <span className="font-bold ml-auto text-zinc-800 dark:text-white">7</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full bg-zinc-400" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-zinc-600" />
                         <span className="text-muted-foreground">Por Agotar</span>
                         <span className="font-bold ml-auto text-zinc-800 dark:text-white">2</span>
                       </div>
@@ -1941,7 +1947,7 @@ export default function LandingPage() {
 
             {/* Texto a la derecha */}
             <div className="md:col-span-1 lg:col-span-6 order-1 lg:order-2 space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-950 dark:text-zinc-100 dark:text-zinc-200 px-3 py-1 text-xs font-bold">
+              <div className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-950 dark:text-zinc-200 px-3 py-1 text-xs font-bold">
                 <ReceiptText className="h-4 w-4" /> PUNTO DE VENTA Y CAJA
               </div>
 
@@ -1983,10 +1989,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 5. SELECTOR DE RUBROS COMERCIALES INTERACTIVO             */}
       {/* ========================================================= */}
-      <section id="rubros" className="relative z-10 py-20 sm:py-28 bg-zinc-50/70 dark:bg-zinc-950/60 border-y border-zinc-200/80 dark:border-zinc-800/80 px-4 sm:px-6">
+      <section id="rubros" className="relative z-10 py-20 sm:py-28 bg-zinc-50/70 dark:bg-zinc-950/60 border-y border-zinc-200/80 dark:border-zinc-800/80 px-4 sm:px-6 scroll-mt-24">
         <div className="mx-auto max-w-6xl xl:max-w-7xl">
           
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="reveal text-center max-w-2xl mx-auto mb-12">
             <span className="text-xs font-extrabold tracking-widest text-zinc-950 dark:text-zinc-100 uppercase">
               MULTIRUBRO INTEGRADO
             </span>
@@ -2092,11 +2098,11 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 5.5 SECCIÓN DE AGENTES DE IA & SERVIDOR MCP (INNOVACIÓN)  */}
       {/* ========================================================= */}
-      <section id="ia-mcp" className="py-20 sm:py-28 px-4 sm:px-6 relative overflow-hidden bg-zinc-50 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-800">
+      <section id="ia-mcp" className="py-20 sm:py-28 px-4 sm:px-6 relative overflow-hidden bg-zinc-50 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-800 scroll-mt-24">
         <div className="absolute inset-0 bg-radial-[at_top_right] from-zinc-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="mx-auto max-w-6xl relative z-10">
           
-          <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
+          <div className="reveal text-center max-w-2xl mx-auto mb-14 space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 px-3.5 py-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
               <Sparkles className="h-3.5 w-3.5 text-zinc-950 dark:text-white" />
               <span>Innovación: Model Context Protocol</span>
@@ -2222,10 +2228,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 6. SECCIÓN DE PRECIOS (RÉPLICA FIEL DE LA IMAGEN DE CLAPOS)*/}
       {/* ========================================================= */}
-      <section id="pricing" className="relative z-10 py-20 sm:py-28 px-4 sm:px-6">
+      <section id="pricing" className="relative z-10 py-20 sm:py-28 px-4 sm:px-6 scroll-mt-24">
         <div className="mx-auto max-w-6xl">
 
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="reveal text-center max-w-2xl mx-auto mb-12">
             <span className="text-xs font-extrabold tracking-widest text-zinc-950 dark:text-zinc-100 uppercase">
               PRECIOS TRANSPARENTES
             </span>
@@ -2270,7 +2276,7 @@ export default function LandingPage() {
           <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
             
             {/* 1. Plan Starter */}
-            <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
+            <div className="reveal rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
               <div>
                 <span className="text-xs font-extrabold uppercase text-muted-foreground tracking-wider">
                   Básico
@@ -2291,7 +2297,7 @@ export default function LandingPage() {
                 <Button
                   onClick={goLogin}
                   variant="outline"
-                  className="w-full mt-6 rounded-full border-zinc-300 dark:border-zinc-700 hover:border-zinc-950 dark:border-white font-bold text-xs h-11"
+                  className="w-full mt-6 rounded-full border-zinc-300 dark:border-zinc-700 hover:border-zinc-950 dark:hover:border-white font-bold text-xs h-11 transition-colors"
                 >
                   Comenzar Gratis
                 </Button>
@@ -2318,7 +2324,7 @@ export default function LandingPage() {
             </div>
 
             {/* 2. Plan Standard (Destacado como en la imagen de ClaPos: tarjeta oscura/verde de alto impacto con badge Popular) */}
-            <div className="relative rounded-3xl border-2 border-zinc-950 dark:border-white bg-zinc-900 text-white p-6 sm:p-8 flex flex-col justify-between shadow-2xl shadow-zinc-950/20 scale-[1.03] z-10">
+            <div className="reveal relative rounded-3xl border-2 border-zinc-950 dark:border-white bg-zinc-900 text-white p-6 sm:p-8 flex flex-col justify-between shadow-2xl shadow-zinc-950/20 ring-4 ring-zinc-950/5 dark:ring-white/10 scale-[1.03] z-10">
               
               {/* Badge Popular estilo ClaPos */}
               <div className="absolute -top-3.5 right-6 rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white text-[11px] font-extrabold uppercase px-3 py-1 shadow-md">
@@ -2346,7 +2352,7 @@ export default function LandingPage() {
 
                 <Button
                   onClick={goLogin}
-                  className="w-full mt-6 rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 hover:bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white font-extrabold text-xs h-11 shadow-lg shadow-md transition-transform hover:scale-[1.02]"
+                  className="btn-shine w-full mt-6 rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white font-extrabold text-xs h-11 shadow-lg transition-transform hover:scale-[1.02]"
                 >
                   Comenzar Ahora
                 </Button>
@@ -2354,31 +2360,31 @@ export default function LandingPage() {
                 {/* Features con checks verdes exacto como en la imagen */}
                 <div className="mt-8 space-y-3 text-xs text-zinc-200">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-zinc-900 shrink-0">
+                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shrink-0">
                       <Check className="h-3 w-3" />
                     </div>
                     <span className="font-semibold">Todo lo del Plan Básico</span>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-zinc-900 shrink-0">
+                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shrink-0">
                       <Check className="h-3 w-3" />
                     </div>
                     <span>Control de inventario avanzado y lotes</span>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-zinc-900 shrink-0">
+                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shrink-0">
                       <Check className="h-3 w-3" />
                     </div>
                     <span>Reportes detallados de ventas y rentabilidad</span>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-zinc-900 shrink-0">
+                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shrink-0">
                       <Check className="h-3 w-3" />
                     </div>
                     <span>Módulo de fiados / cuentas por cobrar</span>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-zinc-900 shrink-0">
+                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shrink-0">
                       <Check className="h-3 w-3" />
                     </div>
                     <span>Alertas inteligentes de stock mínimo</span>
@@ -2388,7 +2394,7 @@ export default function LandingPage() {
             </div>
 
             {/* 3. Plan Premium (Como en la imagen de ClaPos: tarjeta limpia blanca con $59.99/Month) */}
-            <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
+            <div className="reveal rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8 flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
               <div>
                 <span className="text-xs font-extrabold uppercase text-muted-foreground tracking-wider">
                   Avanzado
@@ -2411,7 +2417,7 @@ export default function LandingPage() {
                 <Button
                   onClick={goLogin}
                   variant="outline"
-                  className="w-full mt-6 rounded-full border-zinc-300 dark:border-zinc-700 hover:border-zinc-950 dark:border-white font-bold text-xs h-11"
+                  className="w-full mt-6 rounded-full border-zinc-300 dark:border-zinc-700 hover:border-zinc-950 dark:hover:border-white font-bold text-xs h-11 transition-colors"
                 >
                   Comenzar Ahora
                 </Button>
@@ -2450,10 +2456,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 7. GUÍA INTERACTIVA DE OPERACIÓN (ADMIN VS VENDEDOR)      */}
       {/* ========================================================= */}
-      <section id="guia" className="relative z-10 py-20 bg-zinc-50/70 dark:bg-zinc-900/40 border-y border-zinc-100 dark:border-zinc-900 px-4 sm:px-6">
+      <section id="guia" className="relative z-10 py-20 bg-zinc-50/70 dark:bg-zinc-900/40 border-y border-zinc-100 dark:border-zinc-900 px-4 sm:px-6 scroll-mt-24">
         <div className="mx-auto max-w-5xl">
           
-          <div className="text-center max-w-xl mx-auto mb-10">
+          <div className="reveal text-center max-w-xl mx-auto mb-10">
             <span className="text-xs font-extrabold tracking-widest text-zinc-950 dark:text-zinc-100 uppercase">
               FLUJO DE TRABAJO
             </span>
@@ -2584,10 +2590,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 8. CREDENCIALES DE DEMO RÁPIDO (1-CLIC DIRECTO)           */}
       {/* ========================================================= */}
-      <section id="credentials" className="relative z-10 py-20 sm:py-24 px-4 sm:px-6">
-        <div className="mx-auto max-w-5xl">
+      <section id="credentials" className="relative z-10 py-20 sm:py-24 px-4 sm:px-6 scroll-mt-24">
+        <div className="mx-auto max-w-4xl">
           
-          <div className="text-center max-w-xl mx-auto mb-12">
+          <div className="reveal text-center max-w-xl mx-auto mb-12">
             <span className="text-xs font-extrabold tracking-widest text-zinc-950 dark:text-zinc-100 uppercase">
               ACCESO INMEDIATO
             </span>
@@ -2595,13 +2601,13 @@ export default function LandingPage() {
               Prueba el Sistema en Vivo
             </h2>
             <p className="text-sm text-muted-foreground mt-2">
-              Haz clic en cualquiera de las 3 cuentas de prueba para ingresar instantáneamente con su rol.
+              Haz clic en cualquiera de las 2 cuentas de prueba para ingresar instantáneamente con su rol.
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 gap-5">
             {/* Cuenta Admin */}
-            <div className="rounded-3xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900/40  p-6 flex flex-col justify-between hover:border-zinc-950 dark:border-white/60 transition-all hover:shadow-lg  group">
+            <div className="reveal rounded-3xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900/40 p-6 flex flex-col justify-between hover:border-zinc-950 dark:hover:border-white/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 dark:bg-white dark:text-zinc-950 text-white shadow-md">
@@ -2653,7 +2659,7 @@ export default function LandingPage() {
             </div>
 
             {/* Cuenta Vendedor */}
-            <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 p-6 flex flex-col justify-between hover:border-zinc-400 dark:hover:border-zinc-600 transition-all hover:shadow-lg group">
+            <div className="reveal rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 p-6 flex flex-col justify-between hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-md">
@@ -2698,69 +2704,16 @@ export default function LandingPage() {
               <Button
                 onClick={() => handleQuickLogin("vendedor", "0000")}
                 disabled={loggingIn === "vendedor"}
-                className="w-full mt-5 rounded-full bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-white font-bold text-xs h-10 shadow-sm active:scale-[0.96] transition-all cursor-pointer"
+                className="w-full mt-5 rounded-full bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-bold text-xs h-10 shadow-sm active:scale-[0.96] transition-all cursor-pointer"
               >
                 {loggingIn === "vendedor" ? "Iniciando..." : "Ingresar como Vendedor (1-Clic)"}
               </Button>
             </div>
-
-            {/* Cuenta Superadmin */}
-            <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 p-6 flex flex-col justify-between hover:border-zinc-400 dark:hover:border-zinc-600 transition-all hover:shadow-lg group sm:col-span-2 lg:col-span-1">
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-md">
-                    <Crown className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-extrabold text-base text-zinc-900 dark:text-white">Superadmin</h4>
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-white dark:text-zinc-900 dark:text-white">
-                        Maestro
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Acceso global y control maestro</p>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 text-xs pt-3">
-                  <div className="flex justify-between items-center bg-white dark:bg-zinc-900 p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                    <span className="text-muted-foreground">Usuario:</span>
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <code className="font-mono font-bold text-zinc-800 dark:text-zinc-200 truncate max-w-[130px]">kaledmoly@gmail.com</code>
-                      <button
-                        onClick={() => copyToClipboard("kaledmoly@gmail.com", "super-user")}
-                        className="p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                        title="Copiar usuario"
-                      >
-                        {copiedKey === "super-user" ? <CheckCheck className="h-3.5 w-3.5 text-zinc-900 dark:text-zinc-200" /> : <Copy className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-center bg-white dark:bg-zinc-900 p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                    <span className="text-muted-foreground">PIN:</span>
-                    <div className="flex items-center gap-1.5">
-                      <code className="font-mono font-bold text-zinc-900 dark:text-zinc-200">9999</code>
-                      <button
-                        onClick={() => copyToClipboard("9999", "super-pin")}
-                        className="p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                        title="Copiar PIN"
-                      >
-                        {copiedKey === "super-pin" ? <CheckCheck className="h-3.5 w-3.5 text-zinc-900 dark:text-zinc-200" /> : <Copy className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <Button
-                onClick={() => handleQuickLogin("kaledmoly@gmail.com", "9999")}
-                disabled={loggingIn === "kaledmoly@gmail.com"}
-                className="w-full mt-5 rounded-full bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white font-bold text-xs h-10 shadow-sm active:scale-[0.96] transition-all cursor-pointer"
-              >
-                {loggingIn === "kaledmoly@gmail.com" ? "Iniciando..." : "Ingresar como Superadmin (1-Clic)"}
-              </Button>
-            </div>
           </div>
+
+          <p className="mt-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            ¿Necesitas acceso administrativo global o gestionar varias empresas? Escríbenos y habilitamos tu perfil desde el panel interno de OmniPOS.
+          </p>
 
         </div>
       </section>
@@ -2768,10 +2721,10 @@ export default function LandingPage() {
       {/* ========================================================= */}
       {/* 9. PREGUNTAS FRECUENTES (FAQ ACORDEÓN)                    */}
       {/* ========================================================= */}
-      <section id="faq" className="relative z-10 py-20 bg-zinc-50/70 dark:bg-zinc-900/40 border-t border-zinc-100 dark:border-zinc-900 px-4 sm:px-6">
+      <section id="faq" className="relative z-10 py-20 bg-zinc-50/70 dark:bg-zinc-900/40 border-t border-zinc-100 dark:border-zinc-900 px-4 sm:px-6 scroll-mt-24">
         <div className="mx-auto max-w-4xl">
           
-          <div className="text-center max-w-xl mx-auto mb-12">
+          <div className="reveal text-center max-w-xl mx-auto mb-12">
             <span className="text-xs font-extrabold tracking-widest text-zinc-950 dark:text-zinc-100 uppercase">
               RESOLVEMOS TUS DUDAS
             </span>
@@ -2814,7 +2767,8 @@ export default function LandingPage() {
                 >
                   <button
                     onClick={() => setExpandedFaq(isOpen ? null : idx)}
-                    className="w-full text-left p-5 flex items-center justify-between gap-4 font-bold text-sm text-zinc-900 dark:text-white cursor-pointer select-none hover:text-zinc-950 dark:text-zinc-100 dark:hover:text-zinc-200 transition-colors"
+                    aria-expanded={isOpen}
+                    className="w-full text-left p-5 flex items-center justify-between gap-4 font-bold text-sm text-zinc-900 dark:text-white cursor-pointer select-none hover:text-zinc-950 dark:hover:text-zinc-200 transition-colors"
                   >
                     <span>{faq.q}</span>
                     <ChevronDown className={cn("h-4 w-4 text-zinc-950 dark:text-zinc-100 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
@@ -2846,7 +2800,7 @@ export default function LandingPage() {
       {/* 10. BANNER FINAL DE LLAMADO A LA ACCIÓN (ESTILO REFERENTE) */}
       {/* ========================================================= */}
       <section className="relative z-10 py-16 sm:py-24 px-4 sm:px-6 overflow-hidden">
-        <div className="mx-auto max-w-5xl rounded-3xl bg-zinc-950 text-white p-8 sm:p-14 shadow-2xl relative border border-zinc-800">
+        <div className="reveal mx-auto max-w-5xl rounded-3xl bg-zinc-950 text-white p-8 sm:p-14 shadow-2xl relative border border-zinc-800">
           <div className="flex flex-col md:flex-row items-center justify-between gap-8">
             <div className="space-y-2 max-w-xl text-left">
               <span className="rounded-full bg-white/10 text-zinc-300 border border-white/10 text-[10px] font-bold uppercase px-3 py-1 inline-block">
@@ -2864,7 +2818,7 @@ export default function LandingPage() {
               <Button
                 size="lg"
                 onClick={goLogin}
-                className="w-full sm:w-auto h-12 px-8 rounded-full text-sm font-semibold bg-white text-zinc-950 hover:bg-zinc-100 shadow-md hover:scale-105 active:scale-[0.96] transition-all cursor-pointer flex items-center gap-2"
+                className="btn-shine w-full sm:w-auto h-12 px-8 rounded-full text-sm font-semibold bg-white text-zinc-950 hover:bg-zinc-100 shadow-md hover:scale-105 active:scale-[0.96] transition-all cursor-pointer flex items-center gap-2"
               >
                 <span>Comenzar Ahora</span>
                 <ArrowRight className="h-4 w-4" />
@@ -2891,12 +2845,12 @@ export default function LandingPage() {
             {/* Columna 1: Marca & Visión */}
             <div className="lg:col-span-2 space-y-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 dark:bg-white text-white font-bold shadow-md shadow-sm">
-                  <Zap className="h-5 w-5 fill-white" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-bold shadow-sm">
+                  <Zap className="h-5 w-5 fill-white dark:fill-zinc-950" />
                 </div>
                 <div>
-                  <p className="font-extrabold text-base text-white tracking-tight">OmniPOS</p>
-                  <p className="text-[11px] text-zinc-200 font-mono">Punto de Venta & Marketplace v2.0</p>
+                  <p className="font-extrabold text-base text-zinc-900 dark:text-white tracking-tight">OmniPOS</p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">Punto de Venta & Marketplace v2.0</p>
                 </div>
               </div>
 
@@ -2905,7 +2859,7 @@ export default function LandingPage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-950 dark:bg-white dark:text-zinc-950/10 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-200 font-medium">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-950 dark:bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-300 font-medium">
                   <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 animate-pulse" />
                   Sistemas 99.9% Uptime
                 </span>
@@ -2918,32 +2872,32 @@ export default function LandingPage() {
 
             {/* Columna 2: Módulos del Sistema */}
             <div className="space-y-3">
-              <p className="font-bold text-xs uppercase tracking-wider text-white">Módulos POS</p>
+              <p className="font-bold text-xs uppercase tracking-wider text-zinc-900 dark:text-white">Módulos POS</p>
               <ul className="space-y-2 text-xs">
-                <li><a href="#features" className="hover:text-zinc-200 transition-colors">Terminal de Caja Rápida</a></li>
-                <li><a href="#features" className="hover:text-zinc-200 transition-colors">Inventario & Vencimientos</a></li>
-                <li><a href="#features" className="hover:text-zinc-200 transition-colors">Arqueo & Sesiones de Caja</a></li>
-                <li><a href="#features" className="hover:text-zinc-200 transition-colors">Cuentas por Cobrar (Fiados)</a></li>
-                <li><a href="#features" className="hover:text-zinc-200 transition-colors">Despacho de Domicilios</a></li>
-                <li><a href="#features" className="hover:text-zinc-200 transition-colors">App Preventa Móvil</a></li>
+                <li><a href="#features" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Terminal de Caja Rápida</a></li>
+                <li><a href="#features" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Inventario & Vencimientos</a></li>
+                <li><a href="#features" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Arqueo & Sesiones de Caja</a></li>
+                <li><a href="#features" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Cuentas por Cobrar (Fiados)</a></li>
+                <li><a href="#features" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Despacho de Domicilios</a></li>
+                <li><a href="#features" className="hover:text-zinc-950 dark:hover:text-white transition-colors">App Preventa Móvil</a></li>
               </ul>
             </div>
 
             {/* Columna 3: Rubros Soportados */}
             <div className="space-y-3">
-              <p className="font-bold text-xs uppercase tracking-wider text-white">Sectores</p>
+              <p className="font-bold text-xs uppercase tracking-wider text-zinc-900 dark:text-white">Sectores</p>
               <ul className="space-y-2 text-xs">
-                <li><a href="#rubros" className="hover:text-zinc-200 transition-colors">Droguerías & Farmacias</a></li>
-                <li><a href="#rubros" className="hover:text-zinc-200 transition-colors">Minimarkets & Abarrotes</a></li>
-                <li><a href="#rubros" className="hover:text-zinc-200 transition-colors">Ferreterías & Materiales</a></li>
-                <li><a href="#rubros" className="hover:text-zinc-200 transition-colors">Tiendas de Ropa & Calzado</a></li>
-                <li><a href="#rubros" className="hover:text-zinc-200 transition-colors">Comercio General & Retail</a></li>
+                <li><a href="#rubros" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Droguerías & Farmacias</a></li>
+                <li><a href="#rubros" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Minimarkets & Abarrotes</a></li>
+                <li><a href="#rubros" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Ferreterías & Materiales</a></li>
+                <li><a href="#rubros" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Tiendas de Ropa & Calzado</a></li>
+                <li><a href="#rubros" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Comercio General & Retail</a></li>
               </ul>
             </div>
 
             {/* Columna 4: Desarrolladores & IA */}
             <div className="space-y-3">
-              <p className="font-bold text-xs uppercase tracking-wider text-white">Desarrolladores & IA</p>
+              <p className="font-bold text-xs uppercase tracking-wider text-zinc-900 dark:text-white">Desarrolladores & IA</p>
               <ul className="space-y-2 text-xs">
                 <li><Link href="/docs" className="hover:text-zinc-950 dark:hover:text-white transition-colors flex items-center gap-1"><span>Portal API REST</span><ExternalLink className="h-3 w-3" /></Link></li>
                 <li><Link href="/docs" className="hover:text-zinc-950 dark:hover:text-white transition-colors flex items-center gap-1"><span>Servidor MCP Oficial</span><Sparkles className="h-3 w-3 text-zinc-400" /></Link></li>
@@ -2957,16 +2911,16 @@ export default function LandingPage() {
 
           {/* Fila de Accesos Rápidos */}
           <div className="pt-6 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex flex-wrap items-center gap-4 text-zinc-400">
-              <a href="#home" className="hover:text-white transition-colors">Inicio</a>
-              <span>•</span>
-              <a href="#pricing" className="hover:text-white transition-colors">Planes y Precios</a>
-              <span>•</span>
-              <a href="#credentials" className="hover:text-white transition-colors">Acceso Demo (1-Clic)</a>
-              <span>•</span>
-              <a href="#faq" className="hover:text-white transition-colors">Preguntas Frecuentes</a>
-              <span>•</span>
-              <a href="https://wa.me/573000000000" target="_blank" rel="noreferrer" className="text-zinc-200 hover:underline">Soporte WhatsApp</a>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-zinc-600 dark:text-zinc-400">
+              <a href="#home" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Inicio</a>
+              <span className="hidden sm:inline text-zinc-400">•</span>
+              <a href="#pricing" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Planes y Precios</a>
+              <span className="hidden sm:inline text-zinc-400">•</span>
+              <a href="#credentials" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Acceso Demo (1-Clic)</a>
+              <span className="hidden sm:inline text-zinc-400">•</span>
+              <a href="#faq" className="hover:text-zinc-950 dark:hover:text-white transition-colors">Preguntas Frecuentes</a>
+              <span className="hidden sm:inline text-zinc-400">•</span>
+              <a href="https://wa.me/573000000000" target="_blank" rel="noreferrer" className="text-zinc-900 dark:text-zinc-200 hover:underline">Soporte WhatsApp</a>
             </div>
 
             <Button
@@ -2981,11 +2935,11 @@ export default function LandingPage() {
           {/* Fila Inferior de Copyright y Legal */}
           <div className="pt-6 border-t border-zinc-800/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-zinc-500">
             <p>© {new Date().getFullYear()} OmniPOS All-In-One Enterprise Platform. Todos los derechos reservados.</p>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
               <span>Modo Oscuro Nativo</span>
-              <span>•</span>
+              <span className="hidden sm:inline text-zinc-400">•</span>
               <span>Cumplimiento Estándar DIAN</span>
-              <span>•</span>
+              <span className="hidden sm:inline text-zinc-400">•</span>
               <span>Seguridad de Datos SSL</span>
             </div>
           </div>

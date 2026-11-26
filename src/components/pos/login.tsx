@@ -14,7 +14,8 @@ import {
   Shield, ShoppingCart, ArrowRight, ArrowLeft, Check, KeyRound, Lock, Info,
   Loader2, User, BookOpen, Store, Pill, Hammer, Shirt, ShoppingBag,
   Crown, Sparkles, Building2, Clock, Eye, EyeOff, Zap, CheckCircle2,
-  AlertCircle, Phone, Mail, ChevronRight, HelpCircle, Truck
+  AlertCircle, Phone, Mail, ChevronRight, HelpCircle, Truck,
+  Package, Wallet, ReceiptText, Star
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -95,6 +96,12 @@ export default function LoginScreen() {
   const [showRegPin, setShowRegPin] = useState(false)
   const [regRubro, setRegRubro] = useState("drogueria")
   const [regBranchName, setRegBranchName] = useState("Sede Principal")
+
+  // La pantalla de acceso siempre inicia desde arriba (se llega desde la landing)
+  useEffect(() => {
+    // "instant" evita heredar el scroll-behavior: smooth del documento
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" })
+  }, [])
 
   useEffect(() => {
     apiFetch<Record<string, string>>("/api/settings")
@@ -218,8 +225,35 @@ export default function LoginScreen() {
 
   const pinMatch = regPin && regPinConfirm ? regPin === regPinConfirm : null
 
+  // Vuelve a la landing y, si se pide una sección, hace scroll cuando ya existe
+  const goLanding = (sectionId?: string) => {
+    setShowLanding(true)
+    if (!sectionId) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" })
+      return
+    }
+    let attempts = 0
+    const tryScroll = () => {
+      const el = document.getElementById(sectionId)
+      if (!el) {
+        if (attempts++ < 24) setTimeout(tryScroll, 100)
+        return
+      }
+      const start = window.scrollY
+      el.scrollIntoView({ behavior: "smooth", block: "start" })
+      // Si el navegador no inicia el desplazamiento suave, saltamos directo
+      setTimeout(() => {
+        if (Math.abs(window.scrollY - start) < 4) {
+          const target = el.getBoundingClientRect().top + window.scrollY - 96
+          window.scrollTo({ top: target, behavior: "instant" })
+        }
+      }, 450)
+    }
+    setTimeout(tryScroll, 80)
+  }
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-white dark:bg-black text-foreground relative selection:bg-zinc-900 selection:text-white dark:selection:bg-white dark:selection:text-zinc-950">
+    <div className="animate-in fade-in min-h-screen flex flex-col bg-white duration-500 dark:bg-black text-foreground relative selection:bg-zinc-900 selection:text-white dark:selection:bg-white dark:selection:text-zinc-950">
       
       {/* Background ambient glows en verde esmeralda estilo ClaPos */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
@@ -227,32 +261,148 @@ export default function LoginScreen() {
         <div className="absolute top-1/3 right-0 w-[500px] h-[500px] rounded-full bg-zinc-200/20 dark:bg-zinc-800/20 blur-[130px]" />
       </div>
 
-      {/* Barra superior con botón volver a Landing y Toggle de tema */}
-      <div className="w-full max-w-lg flex items-center justify-between mb-4 z-20">
-        <motion.button
-          whileHover={{ x: -3 }}
-          whileTap={{ scale: 0.96 }}
-          onClick={() => setShowLanding(true)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-foreground transition-colors bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-zinc-200/80 dark:border-zinc-800 shadow-xs"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Volver al Inicio</span>
-        </motion.button>
+      {/* ── NAVBAR ─────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/85 backdrop-blur-xl dark:border-zinc-800/70 dark:bg-black/70">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <button
+            onClick={() => goLanding()}
+            aria-label="OmniPOS — Volver al inicio"
+            className="group flex items-center gap-2.5"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-950 text-white shadow-sm transition-transform group-hover:rotate-12 dark:bg-white dark:text-zinc-950">
+              <Zap className="h-4 w-4 fill-white dark:fill-zinc-950" />
+            </span>
+            <span className="text-sm font-black tracking-tight text-zinc-950 dark:text-white">OmniPOS</span>
+            <span className="ml-1 hidden border-l border-zinc-200 pl-2.5 text-[11px] font-medium text-muted-foreground sm:inline dark:border-zinc-800">
+              Acceso de clientes
+            </span>
+          </button>
 
-        <ThemeToggle />
-      </div>
+          <nav className="hidden items-center gap-1 md:flex">
+            {[
+              { label: "Funciones", id: "features" },
+              { label: "Soluciones", id: "rubros" },
+              { label: "Precios", id: "pricing" },
+              { label: "Preguntas", id: "faq" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                onClick={() => goLanding(item.id)}
+                className="rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white"
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
 
-      <div className="w-full max-w-lg z-10">
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle showLabel />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => goLanding()}
+              className="hidden rounded-full text-xs font-semibold sm:inline-flex"
+            >
+              <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Volver
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setRegisterSuccess(false)
+                setAuthMode(authMode === "login" ? "register" : "login")
+              }}
+              className="rounded-full bg-zinc-950 px-4 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              {authMode === "login" ? "Crear cuenta" : "Iniciar sesión"}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* ── CONTENIDO ───────────────────────────────────────────── */}
+      <main className="relative z-10 flex-1">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_minmax(0,520px)] lg:items-start lg:gap-16 lg:px-8 lg:py-14">
+
+          {/* Panel de marca (solo escritorio) */}
+          <aside className="hidden flex-col gap-8 lg:flex lg:sticky lg:top-24">
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white/80 px-3.5 py-1.5 text-[11px] font-semibold text-zinc-700 shadow-xs backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300">
+                <span className="flex h-1.5 w-1.5 rounded-full bg-zinc-950 dark:bg-white" />
+                {authMode === "login" ? "Acceso seguro · Plataforma multirubro" : "Registro gratis · Sin tarjeta de crédito"}
+              </div>
+
+              <h2 className="text-3xl font-extrabold leading-[1.14] tracking-tight text-zinc-950 xl:text-4xl dark:text-white">
+                {authMode === "login" ? (
+                  <>
+                    Entra a tu negocio y sigue vendiendo{" "}
+                    <span className="text-zinc-500 dark:text-zinc-400">sin perder un peso en la caja.</span>
+                  </>
+                ) : (
+                  <>
+                    Abre tu cuenta y deja listo tu{" "}
+                    <span className="text-zinc-500 dark:text-zinc-400">punto de venta en minutos.</span>
+                  </>
+                )}
+              </h2>
+
+              <p className="max-w-md text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                {authMode === "login"
+                  ? "Inventario por lotes, arqueo de turnos, fiados y agentes de IA en una sola suite. Tus credenciales te dan acceso según tu rol, con permisos estrictos por sede."
+                  : "Creas tu empresa, eliges el rubro y empiezas a facturar. Incluye inventario, caja, reportes y respaldos: sin instalaciones ni contratos forzosos."}
+              </p>
+            </div>
+
+            <ul className="space-y-3.5">
+              {[
+                { icon: Package, title: "Inventario y lotes en tiempo real", desc: "Stock mínimo, vencimientos y costo promedio siempre al día." },
+                { icon: Wallet, title: "Caja y arqueo sin descuadres", desc: "Apertura, egresos y cierre con la diferencia calculada al instante." },
+                { icon: ReceiptText, title: "Ventas rápidas y fiados", desc: "Ticket térmico, varios medios de pago y crédito a clientes frecuentes." },
+                { icon: Sparkles, title: "Agentes de IA con MCP", desc: "Consulta saldos o despacha pedidos en lenguaje natural." },
+              ].map((item) => (
+                <li key={item.title} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-950 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-white">
+                    <item.icon className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-zinc-900 dark:text-white">{item.title}</p>
+                    <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">{item.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="rounded-3xl border border-zinc-200/80 bg-white/80 p-5 shadow-xs backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/60">
+              <div className="mb-2 flex items-center gap-1 text-zinc-950 dark:text-white">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Star key={i} className="h-3.5 w-3.5 fill-zinc-950 dark:fill-white" />
+                ))}
+              </div>
+              <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                &quot;Entramos con el perfil de cajero y en dos minutos ya estábamos cobrando. El arqueo del turno cierra exacto todos los días.&quot;
+              </p>
+              <div className="mt-3 flex items-center gap-2.5">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-zinc-200 text-[11px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                  AM
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold text-zinc-900 dark:text-white">Alejandra Moreno</p>
+                  <p className="text-[10px] text-muted-foreground">Droguería Central · 2 sedes</p>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <section className="mx-auto w-full max-w-lg lg:mx-0 lg:max-w-none">
 
         {/* Encabezado con Logo y Marca */}
         <div className="text-center mb-6">
-          <motion.div
+                      <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", stiffness: 350, damping: 25 }}
-            className="inline-flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-xl shadow-black/10 ring-2 ring-zinc-300/30 dark:ring-zinc-700/30 mb-3"
+            className="inline-flex h-14 w-14 sm:h-16 sm:w-16 lg:hidden items-center justify-center rounded-2xl bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-xl shadow-black/10 ring-2 ring-zinc-300/30 dark:ring-zinc-700/30 mb-3"
           >
-            <Zap className="h-7 w-7 fill-white" />
+            <Zap className="h-7 w-7 fill-white dark:fill-zinc-950" />
           </motion.div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
@@ -800,7 +950,105 @@ export default function LoginScreen() {
 
         </AnimatePresence>
 
-      </div>
+          </section>
+        </div>
+      </main>
+
+      {/* ── FOOTER ──────────────────────────────────────────────── */}
+      <footer className="relative z-10 border-t border-zinc-200/80 bg-zinc-50/70 py-10 dark:border-zinc-800/80 dark:bg-zinc-950/60">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
+            <div className="col-span-2 space-y-3 lg:col-span-1">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
+                  <Zap className="h-4 w-4 fill-white dark:fill-zinc-950" />
+                </span>
+                <p className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-white">OmniPOS</p>
+              </div>
+              <p className="max-w-xs text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                Punto de venta, inventario, caja y agentes de IA para comercios, minimarkets y droguerías.
+              </p>
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[10px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                <Lock className="h-3 w-3" /> Conexión cifrada
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-900 dark:text-white">Plataforma</p>
+              <ul className="space-y-1.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                {[
+                  { label: "Inicio", action: () => goLanding() },
+                  { label: "Funciones", action: () => goLanding("features") },
+                  { label: "Soluciones por rubro", action: () => goLanding("rubros") },
+                  { label: "Planes y precios", action: () => goLanding("pricing") },
+                ].map((link) => (
+                  <li key={link.label}>
+                    <button onClick={link.action} className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                      {link.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-900 dark:text-white">Acceso</p>
+              <ul className="space-y-1.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                <li>
+                  <button onClick={() => { setRegisterSuccess(false); setAuthMode("login") }} className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    Iniciar sesión
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => { setRegisterSuccess(false); setAuthMode("register") }} className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    Registrar negocio
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => { setAuthMode("login"); quickFill("admin") }} className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    Cuenta de demostración
+                  </button>
+                </li>
+                <li>
+                  <a href="/docs" className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    Documentación API
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-900 dark:text-white">Soporte</p>
+              <ul className="space-y-1.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                <li>
+                  <button onClick={() => goLanding("faq")} className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    Preguntas frecuentes
+                  </button>
+                </li>
+                <li>
+                  <a href="https://wa.me/573000000000" target="_blank" rel="noreferrer" className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    Soporte por WhatsApp
+                  </a>
+                </li>
+                <li>
+                  <a href={`mailto:soporte@omnipos.app`} className="transition-colors hover:text-zinc-950 dark:hover:text-white">
+                    soporte@omnipos.app
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-zinc-200 pt-6 text-[11px] text-zinc-500 sm:flex-row dark:border-zinc-800">
+            <p>© {new Date().getFullYear()} OmniPOS All-In-One Enterprise Platform. Todos los derechos reservados.</p>
+            <div className="flex items-center gap-3">
+              <span>Datos protegidos SSL</span>
+              <span className="hidden sm:inline text-zinc-400">•</span>
+              <span className="hidden sm:inline">Cumplimiento DIAN</span>
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }
@@ -823,7 +1071,7 @@ function RoleButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "text-left rounded-2xl border-2 p-3 transition-transform duration-100 ease-out active:scale-[0.96] flex flex-col justify-between select-none cursor-pointer",
+        "text-left rounded-2xl border-2 p-2.5 sm:p-3 transition-transform duration-100 ease-out active:scale-[0.96] flex flex-col justify-between select-none cursor-pointer min-w-0",
         active
           ? "border-zinc-950 dark:border-white bg-zinc-100 dark:bg-zinc-800 shadow-md ring-1 ring-border"
           : "border-zinc-200 dark:border-zinc-800 hover:border-foreground bg-card"
@@ -837,9 +1085,9 @@ function RoleButton({
       >
         <Icon className="h-4 w-4" />
       </div>
-      <div>
-        <p className="font-bold text-xs leading-tight text-zinc-800 dark:text-white">{title}</p>
-        <p className="text-[10px] text-muted-foreground mt-0.5">{desc}</p>
+      <div className="min-w-0">
+        <p className="break-words font-bold text-[11px] leading-tight text-zinc-800 sm:text-xs dark:text-white">{title}</p>
+        <p className="mt-0.5 break-words text-[10px] leading-snug text-muted-foreground">{desc}</p>
       </div>
     </button>
   )

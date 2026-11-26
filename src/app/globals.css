@@ -303,3 +303,107 @@ html {
 .text-fluid-3xl { font-size: clamp(1.75rem, 5vw, 3rem); }
 .text-fluid-4xl { font-size: clamp(2rem, 6vw, 3.75rem); }
 
+
+/* =====================================================
+   LANDING — MOTION, REVEAL & MARQUEE HELPERS
+   ===================================================== */
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Reveal on scroll driven by the native scroll timeline.
+   Browsers without support render the element fully visible. */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  animation: reveal-up linear both;
+  animation-timeline: view();
+  animation-range: entry 4% cover 26%;
+}
+
+/* La animación de revelado usa `animation-fill-mode: both`, así que mantiene
+   `transform` fijado y anula el lift/hover de las tarjetas. Al pasar el mouse
+   se libera la animación: el elemento ya está en su estado final, por lo que
+   no hay salto y el hover vuelve a controlar el transform. */
+.reveal:hover,
+.reveal:focus-within {
+  animation-name: none;
+}
+
+@supports not (animation-timeline: view()) {
+  .reveal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Infinite marquee for the trust logos */
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* Barra de progreso de lectura, pegada al borde superior de la ventana.
+   La escala la escribe el script de la landing respetando el frame. */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+  background: linear-gradient(to right, #d4d4d8, #18181b 55%, #52525b);
+}
+
+.dark .scroll-progress {
+  background: linear-gradient(to right, #52525b, #ffffff 55%, #71717a);
+}
+
+.marquee-track {
+  animation: marquee-x 38s linear infinite;
+  will-change: transform;
+}
+.marquee-mask:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Light sweep on primary CTAs */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.35), transparent);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.btn-shine:hover::after {
+  transform: translateX(120%) skewX(-18deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { animation: none; opacity: 1; transform: none; }
+  .marquee-track { animation: none; }
+  .btn-shine::after { display: none; }
+}
