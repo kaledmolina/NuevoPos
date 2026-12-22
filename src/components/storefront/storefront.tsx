@@ -240,6 +240,15 @@ export default function Storefront({
 
   const whatsappDigits = storePhone.replace(/\D/g, "")
   const whatsappLink = selfWhatsAppLink(whatsappDigits, createdOrder, business.name)
+  const whatsappInterestLink = cartWhatsAppLink(
+    whatsappDigits,
+    cartItems.map((it) => ({
+      name: it.product.name,
+      quantity: it.quantity,
+      subtotal: it.subtotal,
+    })),
+    total
+  )
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
@@ -705,6 +714,18 @@ export default function Storefront({
                 )}
               </button>
 
+              {whatsappInterestLink && (
+                <a
+                  href={whatsappInterestLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full h-10 rounded-xl border-2 border-emerald-600 text-emerald-700 dark:text-emerald-400 dark:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-bold flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Pedir por WhatsApp
+                </a>
+              )}
+
               <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
                 Al confirmar, la tienda recibe tu pedido con los productos seleccionados y se
                 comunicará contigo por WhatsApp o teléfono para coordinar entrega y pago.
@@ -737,13 +758,35 @@ export default function Storefront({
   )
 }
 
+function buildCartMessage(
+  items: { name: string; quantity: number; subtotal?: number }[],
+  total?: number
+): string {
+  const lines = items.map((it) =>
+    it.subtotal !== undefined
+      ? `• ${it.quantity} x ${it.name} — ${formatCurrency(it.subtotal)}`
+      : `• ${it.quantity} x ${it.name}`
+  )
+  const totalLine = total !== undefined ? `\nTotal: ${formatCurrency(total)}` : ""
+  return `Hola, estoy interesado en los productos:\n${lines.join("\n")}${totalLine}`
+}
+
+function cartWhatsAppLink(
+  digits: string,
+  items: { name: string; quantity: number; subtotal?: number }[],
+  total?: number
+): string {
+  if (!digits || items.length === 0) return ""
+  const text = `${buildCartMessage(items, total)}\n\n¿Me ayudan a confirmarlo?`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
 function selfWhatsAppLink(
   digits: string,
   order: CreatedOrderInfo | null,
   businessName: string
 ): string {
   if (!digits || !order) return ""
-  const lines = order.items.map((it) => `• ${it.quantity} x ${it.name}`)
-  const text = `Hola ${businessName}, acabo de hacer el pedido #${order.orderNumber} desde el catálogo en línea:\n${lines.join("\n")}\nTotal: $${order.total.toLocaleString("es-CO")}`
+  const text = `${buildCartMessage(order.items, order.total)}\n\nPedido #${order.orderNumber} registrado desde el catálogo en línea de ${businessName}.`
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }
