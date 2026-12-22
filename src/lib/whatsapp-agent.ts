@@ -86,19 +86,32 @@ export function getPublicCatalogUrl(branch: any): string | null {
 type CatalogProductLite = { name: string; price: number }
 
 /**
- * Agrupa los productos disponibles de la sede por categoría (para mostrarlos en el chat).
+ * Máximo de productos disponibles para listar el catálogo dentro del chat.
+ * Si el negocio tiene más, se envía el enlace al catálogo público en su lugar.
+ */
+const CATALOG_CHAT_MAX_PRODUCTS = 24
+
+/**
+ * Agrupa los productos disponibles de la sede por categoría (para mostrarlos en el chat)
+ * e informa el total real de productos disponibles.
  */
 async function loadCatalogByCategory(
   branchFilter: Record<string, unknown>
-): Promise<Map<string, CatalogProductLite[]>> {
+): Promise<{ groups: Map<string, CatalogProductLite[]>; total: number }> {
   const groups = new Map<string, CatalogProductLite[]>()
+  let total = 0
   try {
-    const prods = await db.product.findMany({
-      where: { active: true, stock: { gt: 0 }, ...branchFilter },
-      select: { name: true, price: true, category: { select: { name: true } } },
-      orderBy: { name: "asc" },
-      take: 150,
-    })
+    const where = { active: true, stock: { gt: 0 }, ...branchFilter }
+    const [prods, count] = await Promise.all([
+      db.product.findMany({
+        where,
+        select: { name: true, price: true, category: { select: { name: true } } },
+        orderBy: { name: "asc" },
+        take: 150,
+      }),
+      db.product.count({ where }),
+    ])
+    total = count
     for (const p of prods) {
       const cat = p.category?.name?.trim() || "Otros"
       const list = groups.get(cat) || []
@@ -108,7 +121,14 @@ async function loadCatalogByCategory(
   } catch {
     /* sin catálogo disponible */
   }
-  return groups
+  return { groups, total }
+}
+
+/**
+ * Mensaje corto cuando el catálogo es amplio: invita a verlo en el enlace público.
+ */
+function buildLargeCatalogNotice(total: number, catalogUrl: string, branchName: string): string {
+  return `En *${branchName}* manejamos un catálogo amplio de ${total} productos disponibles. 🛒\n\nMira todos los productos y precios aquí y arma tu pedido: ${catalogUrl}\n\nTambién dime qué producto buscas y te confirmo disponibilidad y precio. 😊`
 }
 
 /**
@@ -176,10 +196,14 @@ async function buildCategorizedCatalogMessage(params: {
   const catalogUrl = getPublicCatalogUrl(branch)
   const greetingName = clientName ? ` ${clientName}` : ""
   const branchName = branch?.name || "nuestra tienda"
-  const groups = await loadCatalogByCategory(branchFilter)
+  const { groups, total } = await loadCatalogByCategory(branchFilter)
 
-  if (groups.size === 0) {
+  if (total === 0 || groups.size === 0) {
     return `¡Hola${greetingName}! Con gusto te ayudo.${catalogLinkLine(catalogUrl)}\n\nDime qué producto buscas y te confirmo disponibilidad y precio.`
+  }
+
+  if (total > CATALOG_CHAT_MAX_PRODUCTS && catalogUrl) {
+    return `¡Hola${greetingName}! 👋 ${buildLargeCatalogNotice(total, catalogUrl, branchName)}`
   }
 
   return `¡Hola${greetingName}! 👋 Este es nuestro catálogo disponible en *${branchName}*:\n\n${formatCatalogByCategory(groups)}\n\nPara pedir, dime cuáles productos te interesan y en qué cantidad; te confirmo el total y coordinamos la entrega. 😊${catalogLinkLine(catalogUrl)}`
@@ -198,21 +222,28 @@ async function buildAdaptiveGreeting(params: {
   const catalogUrl = getPublicCatalogUrl(branch)
   const branchName = branch?.name || "nuestra tienda"
   const rubroLabel = describeBusinessRubro(branch?.tenant?.rubro)
-  const groups = await loadCatalogByCategory(branch?.id ? { branchId: branch.id } : {})
-  const catalogText = groups.size > 0 ? formatCatalogByCategory(groups, 4) : ""
+  const { groups, total } = await loadCatalogByCategory(branch?.id ? { branchId: branch.id } : {})
+  const isLargeCatalog = total > CATALOG_CHAT_MAX_PRODUCTS && !!catalogUrl
+  const catalogText = !isLargeCatalog && groups.size > 0 ? formatCatalogByCategory(groups, 4) : ""
+  const largeCatalogLine = isLargeCatalog
+    ? `\n\n${buildLargeCatalogNotice(total, catalogUrl as string, branchName)}`
+    : ""
 
   const configuredWelcome = config?.welcomeMessage?.trim()
   const genericDefaultWelcome = "¡Hola! Bienvenido a nuestro servicio de atención por WhatsApp. ¿En qué te podemos colaborar hoy?"
   if (configuredWelcome && configuredWelcome !== genericDefaultWelcome) {
+    if (isLargeCatalog) return `${configuredWelcome}${largeCatalogLine}`
     return `${configuredWelcome}${catalogText ? `\n\n${catalogText}` : ""}${catalogLinkLine(catalogUrl)}`
   }
 
   const greetingName = clientName ? ` ${clientName}` : ""
-  const catalogLine = catalogText
-    ? `\n\nEsto es lo que tenemos disponible:\n\n${catalogText}\n\nDime cuál te gusta (o el producto que buscas, con su cantidad) y con gusto te tomo el pedido.`
-    : `\n\nCuéntame qué producto buscas y con gusto te confirmo precio y disponibilidad.`
+  const catalogLine = isLargeCatalog
+    ? largeCatalogLine
+    : catalogText
+      ? `\n\nEsto es lo que tenemos disponible:\n\n${catalogText}\n\nDime cuál te gusta (o el producto que buscas, con su cantidad) y con gusto te tomo el pedido.`
+      : `\n\nCuéntame qué producto buscas y con gusto te confirmo precio y disponibilidad.`
 
-  return `¡Hola${greetingName}! 👋 Bienvenido a *${branchName}* (${rubroLabel}). Con gusto te atiendo.${catalogLine}${catalogLinkLine(catalogUrl)}`
+  return `¡Hola${greetingName}! 👋 Bienvenido a *${branchName}* (${rubroLabel}). Con gusto te atiendo.${catalogLine}${isLargeCatalog ? "" : catalogLinkLine(catalogUrl)}`
 }
 
 /**
@@ -1666,11 +1697,17 @@ async function executeMcpTool(
 
   if (toolName === "consultar_catalogo") {
     const q = (args.busqueda || "").toLowerCase().trim()
-    const allProds = await db.product.findMany({
-      where: { active: true, stock: { gt: 0 }, ...branchFilter },
-      select: { id: true, name: true, price: true, stock: true, unit: true, category: true },
-      take: 80,
-    })
+    const catalogWhere = { active: true, stock: { gt: 0 }, ...branchFilter }
+    const [allProds, totalProductos] = await Promise.all([
+      db.product.findMany({
+        where: catalogWhere,
+        select: { id: true, name: true, price: true, stock: true, unit: true, category: true },
+        take: 80,
+      }),
+      db.product.count({ where: catalogWhere }),
+    ])
+    const catalogoUrl = getPublicCatalogUrl(branch)
+    const catalogoAmplio = totalProductos > CATALOG_CHAT_MAX_PRODUCTS && !!catalogoUrl
 
     if (!q) {
       return {
@@ -1684,9 +1721,12 @@ async function executeMcpTool(
             categoria: p.category?.name || null,
           })),
           categorias: groupCatalogProducts(allProds.slice(0, 10)),
-          catalogo_url: getPublicCatalogUrl(branch),
-          instrucciones_catalogo:
-            "Para mostrar el catálogo, lista los productos agrupados por categoría en el chat con su precio real y al final invita a pedir. Si el cliente pide el catálogo completo, usa el campo categorias. Comparte catalogo_url solo como opción extra para armar el carrito.",
+          total_productos: totalProductos,
+          catalogo_amplio: catalogoAmplio,
+          catalogo_url: catalogoUrl,
+          instrucciones_catalogo: catalogoAmplio
+            ? `El catálogo es amplio (${totalProductos} productos). NO listes todos los productos en el chat. Comparte el enlace catalogo_url para que el cliente vea el catálogo completo y arme su pedido, y ofrécele confirmar disponibilidad y precio de lo que busque.`
+            : "Para mostrar el catálogo, lista los productos agrupados por categoría en el chat con su precio real y al final invita a pedir. Si el cliente pide el catálogo completo, usa el campo categorias. Comparte catalogo_url solo como opción extra para armar el carrito.",
         },
       }
     }
@@ -1723,7 +1763,8 @@ async function executeMcpTool(
           categoria: p.category?.name || null,
         })),
         categorias: groupCatalogProducts(matched.slice(0, 6)),
-        catalogo_url: getPublicCatalogUrl(branch),
+        total_productos: totalProductos,
+        catalogo_url: catalogoUrl,
         instrucciones_catalogo:
           "Presenta los productos encontrados agrupados por categoría con su precio real. Comparte catalogo_url solo como opción extra para que el cliente arme su carrito; o continúa tomando el pedido por este chat.",
       },
@@ -2212,7 +2253,7 @@ Tu función y propósito es EXCLUSIVAMENTE comercial: venta de los productos que
 - Atiende a cualquier tipo de comercio: adapta tu vocabulario, ejemplos y recomendaciones a lo que realmente vende este negocio según su catálogo (si es restaurante habla de platos/comida, si es tienda de ropa de prendas, si es ferretería de herramientas, etc.).
 - NUNCA supongas ni ofrezcas productos que no estén en el catálogo devuelto por "consultar_catalogo". Si el cliente pide algo que no existe, dilo con amabilidad y ofrécele alternativas reales del catálogo.
 - Si el cliente solo saluda o pide ver el catálogo/menú, salúdalo con calidez, preséntate con el nombre del negocio y llámalo a "consultar_catalogo" para ofrecerle productos reales con su precio; luego pregúntale cuál desea y toma el pedido con naturalidad.
-${catalogUrl ? `- CATÁLOGO EN EL CHAT: Cuando el cliente pregunte qué productos tenemos, pida ver el catálogo/menú, no sepa qué pedir o pregunte cuál te interesa, LISTA tú mismo el catálogo en el chat agrupado por categoría, con el nombre y precio real de cada producto (usa la herramienta consultar_catalogo y su campo categoria). Al final invítalo a pedir: que diga cuáles productos le interesan y en qué cantidad. No respondas solo con un enlace; como opción extra puedes compartir el catálogo en línea para que arme su carrito: ${catalogUrl}\n- Si el cliente llega desde el catálogo con un mensaje tipo: estoy interesado en los productos X y Y (con cantidades), tómalo como un pedido en curso: verifica nombres y precios reales con consultar_catalogo, confirma los productos y pídele dirección/barrio y forma de pago para registrar el pedido con crear_pedido.` : ""}
+${catalogUrl ? `- CATÁLOGO EN EL CHAT: Cuando el cliente pregunte qué productos tenemos, pida ver el catálogo/menú, no sepa qué pedir o pregunte cuál te interesa, consulta primero la herramienta consultar_catalogo. Si el catálogo es pequeño (total_productos <= ${CATALOG_CHAT_MAX_PRODUCTS}), LISTA tú mismo los productos en el chat agrupados por categoría, con el nombre y precio real de cada uno, y al final invítalo a pedir indicando cuáles productos le interesan y en qué cantidad. Si el catálogo es amplio (catalogo_amplio=true o total_productos > ${CATALOG_CHAT_MAX_PRODUCTS}), NO listes todos los productos: comparte el enlace del catálogo completo para que el cliente vea todos los productos y arme su pedido: ${catalogUrl} — y ofrécele confirmar disponibilidad y precio del producto que busque.\n- Si el cliente llega desde el catálogo con un mensaje tipo: estoy interesado en los productos X y Y (con cantidades), tómalo como un pedido en curso: verifica nombres y precios reales con consultar_catalogo, confirma los productos y pídele dirección/barrio y forma de pago para registrar el pedido con crear_pedido.` : ""}
 
 🚨 BLINDAJE ESTRICTO DE ATENCIÓN Y AHORRO DE TOKENS (REGLAS INQUEBRANTABLES):
 1. ROL EXCLUSIVO: Eres única y exclusivamente el asesor comercial de la tienda "${branchName}".
