@@ -240,7 +240,7 @@ const DOMICILIARIO_WORKFLOW: TourStep[] = [
     category: "APP DE DOMICILIARIOS",
     icon: Truck,
     desc: "Como repartidor, desde la web puedes tomar pedidos libres, gestionar tus entregas y consultar tu Cuadre de Caja.",
-    detail: "En la pestaña 'Disponibles' verás los pedidos listos sin conductor. El primero en pulsar 'Tomar Pedido' se adjudica la entrega automáticamente (sincronizado con Telegram).",
+    detail: "En la pestaña 'Disponibles' verás los pedidos listos sin conductor. El primero en pulsar 'Tomar Pedido' se adjudica la entrega automáticamente.",
     actionLabel: "👉 Revisa tus pedidos disponibles o activos en tu Portal de Reparto.",
     tip: "Puedes tocar el enlace de Google Maps o Waze para navegar directo hasta el cliente.",
     view: "orders",

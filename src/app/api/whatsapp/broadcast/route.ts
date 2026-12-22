@@ -101,20 +101,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Regla estricta de políticas de Meta: Difusión a WhatsApp requiere plantilla APROBADA (APPROVED)
-    const hasWhatsAppRecipients = recipients.some((r) => !r.phone.startsWith("tg_"))
-    if (hasWhatsAppRecipients) {
-      if (!metaTemplateInfo.isMeta || metaTemplateInfo.status !== "APPROVED") {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: `Por políticas oficiales de Meta Cloud API, las difusiones masivas por WhatsApp solo pueden enviarse usando plantillas pre-aprobadas (status: APPROVED). La plantilla '${metaTemplateInfo.name || loadedTemplate?.name || "seleccionada"}' tiene estado '${metaTemplateInfo.status}'. Por favor selecciona una plantilla con el sello verde 'Aprobada por Meta'.`,
-          },
-          { status: 400 }
-        )
-      }
+    if (!metaTemplateInfo.isMeta || metaTemplateInfo.status !== "APPROVED") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Por políticas oficiales de Meta Cloud API, las difusiones masivas por WhatsApp solo pueden enviarse usando plantillas pre-aprobadas (status: APPROVED). La plantilla '${metaTemplateInfo.name || loadedTemplate?.name || "seleccionada"}' tiene estado '${metaTemplateInfo.status}'. Por favor selecciona una plantilla con el sello verde 'Aprobada por Meta'.`,
+        },
+        { status: 400 }
+      )
     }
 
-    // Credenciales de Meta y Telegram de la sede activa
+    // Credenciales de Meta de la sede activa
     const config = branchId
       ? await db.whatsAppConfig.findUnique({ where: { branchId } })
       : await db.whatsAppConfig.findFirst()
@@ -127,7 +124,6 @@ export async function POST(req: NextRequest) {
     const errors: Array<{ phone: string; error: string }> = []
 
     for (const r of recipients) {
-      const isTg = r.phone.startsWith("tg_")
       const numericPhone = r.phone.replace(/[^0-9]/g, "")
 
       // Reemplazo de variables {{nombre}} y {{saldo}} o {{1}}, {{2}}
@@ -140,7 +136,7 @@ export async function POST(req: NextRequest) {
       // Despachar a Meta Cloud API
       let metaError: string | null = null
 
-      if (!isTg && token && phoneId) {
+      if (token && phoneId) {
         try {
           let metaPayload: any
 
@@ -223,7 +219,7 @@ export async function POST(req: NextRequest) {
           status: metaError ? "failed" : "sent",
           branchId,
           clientId: r.id !== "temp" ? r.id : null,
-          channel: isTg ? "telegram" : "whatsapp",
+          channel: "whatsapp",
         },
       })
 

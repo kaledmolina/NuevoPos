@@ -17,11 +17,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Parámetro 'phone' es requerido" }, { status: 400 })
     }
 
-    const isTelegram = phone.startsWith("tg_")
-    const cleanPhone = isTelegram ? phone : phone.replace(/[^0-9+]/g, "")
+    const cleanPhone = phone.replace(/[^0-9+]/g, "")
     const phoneFilter = [
       { phone: cleanPhone },
-      ...(isTelegram ? [] : [{ phone: cleanPhone.replace("+", "") }]),
+      { phone: cleanPhone.replace("+", "") },
     ]
 
     // Marcar mensajes no leídos como leídos solo si existen para optimizar consultas MySQL

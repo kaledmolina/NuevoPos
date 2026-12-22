@@ -16,8 +16,6 @@ model User {
   name             String   @unique
   email            String?  @unique
   phone            String?
-  telegramUsername String?  // @usuario en Telegram
-  telegramChatId   String?  // ID numérico de chat en Telegram para despachar notificaciones
   role             String   // superadmin | admin | vendedor | domiciliario
   pinHash          String   // HMAC del PIN con AUTH_SECRET
   isPrimary        Boolean  @default(false) // Admin principal inmutable
@@ -28,7 +26,6 @@ model User {
   createdAt        DateTime @default(now())
 
   @@index([tenantId])
-  @@index([telegramChatId])
 }
 
 // Log de auditoría: registra quién hizo qué y cuándo
@@ -399,7 +396,7 @@ model OrderItem {
 model WhatsAppMessage {
   id        String   @id @default(cuid())
   phone     String
-  channel   String   @default("whatsapp") // "whatsapp" | "telegram"
+  channel   String   @default("whatsapp") // canal de mensajería (WhatsApp)
   sender    String   // "customer" | "bot" | "agent"
   text      String   @db.Text
   status    String   @default("read") // "unread" | "read" | "sent" | "delivered"
@@ -430,7 +427,7 @@ model WhatsAppTemplate {
   @@index([category])
 }
 
-// Configuración de Canales (WhatsApp & Telegram) e IA por Sede
+// Configuración del canal WhatsApp e IA por Sede
 model WhatsAppConfig {
   id                  String   @id @default(cuid())
   branchId            String   @unique
@@ -439,9 +436,6 @@ model WhatsAppConfig {
   metaPhoneNumberId   String?  // ID de número en Meta Cloud API
   metaAccessToken     String?  @db.Text // Token de acceso de Meta Cloud API (largo, 300+ chars)
   metaVerifyToken     String?  @default("omnipos_verify_token_2026")
-  telegramBotToken    String?  @db.Text // Token del bot de Telegram (@BotFather)
-  telegramBotUsername String?  // Username del bot (ej. @mi_tienda_bot)
-  telegramEnabled     Boolean  @default(false)
   aiProvider          String   @default("deepseek") // "deepseek" | "openrouter"
   deepseekApiKey      String?  @db.Text // Token de API de DeepSeek
   deepseekModel       String   @default("deepseek-chat") // "deepseek-chat" | "deepseek-reasoner"

@@ -55,7 +55,6 @@ import {
   IconChevronUp,
   IconRobot,
   IconCpu,
-  IconBrandTelegram,
 } from "@tabler/icons-react"
 import { McpTokenGenerator } from "@/components/pos/mcp-token-generator"
 
@@ -64,8 +63,6 @@ export interface StaffUser {
   name: string
   email: string | null
   phone?: string | null
-  telegramUsername?: string | null
-  telegramChatId?: string | null
   role: "superadmin" | "admin" | "vendedor" | "domiciliario"
   isPrimary: boolean
   allowedBranchIds?: string[]
@@ -101,7 +98,6 @@ export default function StaffManager() {
   const [newUserName, setNewUserName] = useState("")
   const [newUserEmail, setNewUserEmail] = useState("")
   const [newUserPhone, setNewUserPhone] = useState("")
-  const [newUserTelegram, setNewUserTelegram] = useState("")
   const [newUserRole, setNewUserRole] = useState<"admin" | "vendedor" | "domiciliario">("vendedor")
   const [newUserPin, setNewUserPin] = useState("")
   const [newUserPinConfirm, setNewUserPinConfirm] = useState("")
@@ -115,8 +111,6 @@ export default function StaffManager() {
   const [editName, setEditName] = useState("")
   const [editEmail, setEditEmail] = useState("")
   const [editPhone, setEditPhone] = useState("")
-  const [editTelegram, setEditTelegram] = useState("")
-  const [editTelegramChatId, setEditTelegramChatId] = useState<string | null>(null)
   const [editRole, setEditRole] = useState<"admin" | "vendedor" | "domiciliario">("vendedor")
   const [editActive, setEditActive] = useState(true)
   const [editUserBranches, setEditUserBranches] = useState<string[]>([])
@@ -237,7 +231,6 @@ export default function StaffManager() {
     setNewUserName("")
     setNewUserEmail("")
     setNewUserPhone("")
-    setNewUserTelegram("")
     setNewUserRole("vendedor")
     setNewUserPin("")
     setNewUserPinConfirm("")
@@ -275,16 +268,12 @@ export default function StaffManager() {
 
     setSavingNewUser(true)
     try {
-      let cleanTg = newUserTelegram.trim() || null
-      if (cleanTg && !cleanTg.startsWith("@")) cleanTg = `@${cleanTg}`
-
       const res = await apiFetch<{ ok: boolean; message: string }>("/api/users", {
         method: "POST",
         body: JSON.stringify({
           name: newUserName.trim(),
           email: newUserEmail.trim() || null,
           phone: newUserPhone.trim() || null,
-          telegramUsername: cleanTg,
           role: newUserRole,
           pin: newUserPin.trim(),
           allowedBranchIds: newUserBranches,
@@ -295,7 +284,6 @@ export default function StaffManager() {
       setNewUserName("")
       setNewUserEmail("")
       setNewUserPhone("")
-      setNewUserTelegram("")
       setNewUserRole("vendedor")
       setNewUserPin("")
       setNewUserPinConfirm("")
@@ -313,8 +301,6 @@ export default function StaffManager() {
     setEditName(user.name)
     setEditEmail(user.email || "")
     setEditPhone(user.phone || "")
-    setEditTelegram(user.telegramUsername || "")
-    setEditTelegramChatId(user.telegramChatId || null)
     setEditRole(user.role === "admin" ? "admin" : user.role === "domiciliario" ? "domiciliario" : "vendedor")
     setEditActive(user.active)
     const userTenantBranches = branches.filter((b) => (b.tenantId ?? b.tenant?.id ?? null) === (user.tenantId ?? null))
@@ -380,9 +366,6 @@ export default function StaffManager() {
     setSavingEditUser(true)
     setConfirmDialog((d) => ({ ...d, loading: true }))
     try {
-      let cleanTg = editTelegram.trim() || null
-      if (cleanTg && !cleanTg.startsWith("@")) cleanTg = `@${cleanTg}`
-
       const res = await apiFetch<{ ok: boolean; message: string; cascaded?: boolean }>("/api/users", {
         method: "PUT",
         body: JSON.stringify({
@@ -390,8 +373,6 @@ export default function StaffManager() {
           name: editName.trim(),
           email: editEmail.trim() || null,
           phone: editPhone.trim() || null,
-          telegramUsername: cleanTg,
-          telegramChatId: editTelegramChatId,
           role: editRole,
           active: (selectedUser.role === "superadmin" || selectedUser.email === "kaledmoly@gmail.com") ? true : editActive,
           allowedBranchIds: selectedUser.isPrimary ? undefined : editUserBranches,
@@ -1326,26 +1307,6 @@ export default function StaffManager() {
                                           <span>{u.phone}</span>
                                         </div>
                                       )}
-                                      {(u.role === "domiciliario" || u.telegramUsername || u.telegramChatId) && (
-                                        <div className="flex items-center gap-1.5 pt-0.5">
-                                          {u.telegramChatId ? (
-                                            <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1 font-medium">
-                                              <IconBrandTelegram className="h-2.5 w-2.5" />
-                                              Telegram Activo {u.telegramUsername ? `(${u.telegramUsername})` : ""}
-                                            </Badge>
-                                          ) : u.telegramUsername ? (
-                                            <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-amber-500/30 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 gap-1 font-medium">
-                                              <IconBrandTelegram className="h-2.5 w-2.5" />
-                                              {u.telegramUsername} (Pendiente /vincular)
-                                            </Badge>
-                                          ) : (
-                                            <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-border text-muted-foreground gap-1 font-normal">
-                                              <IconBrandTelegram className="h-2.5 w-2.5" />
-                                              Sin Telegram vinculado
-                                            </Badge>
-                                          )}
-                                        </div>
-                                      )}
                                     </TableCell>
 
                                     {/* Estado */}
@@ -1567,33 +1528,13 @@ export default function StaffManager() {
                                   </div>
                                 </div>
 
-                                {/* Contacto / Telegram Mobile */}
-                                {(u.phone || u.role === "domiciliario" || u.telegramUsername || u.telegramChatId) && (
+                                {/* Contacto Mobile */}
+                                {u.phone && (
                                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                                    {u.phone && (
-                                      <span className="inline-flex items-center gap-1 text-foreground bg-muted/50 px-1.5 py-0.5 rounded">
-                                        <IconPhone className="h-2.5 w-2.5 text-muted-foreground" />
-                                        {u.phone}
-                                      </span>
-                                    )}
-                                    {(u.role === "domiciliario" || u.telegramUsername || u.telegramChatId) && (
-                                      u.telegramChatId ? (
-                                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 gap-1 font-medium">
-                                          <IconBrandTelegram className="h-2.5 w-2.5" />
-                                          Telegram Activo {u.telegramUsername ? `(${u.telegramUsername})` : ""}
-                                        </Badge>
-                                      ) : u.telegramUsername ? (
-                                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-amber-500/30 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 gap-1 font-medium">
-                                          <IconBrandTelegram className="h-2.5 w-2.5" />
-                                          {u.telegramUsername} (Pendiente /vincular)
-                                        </Badge>
-                                      ) : (
-                                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-border text-muted-foreground gap-1 font-normal">
-                                          <IconBrandTelegram className="h-2.5 w-2.5" />
-                                          Sin Telegram vinculado
-                                        </Badge>
-                                      )
-                                    )}
+                                    <span className="inline-flex items-center gap-1 text-foreground bg-muted/50 px-1.5 py-0.5 rounded">
+                                      <IconPhone className="h-2.5 w-2.5 text-muted-foreground" />
+                                      {u.phone}
+                                    </span>
                                   </div>
                                 )}
 
@@ -1860,7 +1801,7 @@ export default function StaffManager() {
               Nuevo Colaborador
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Registra un vendedor, domiciliario (con alertas en Telegram) o administrador con PIN de acceso.
+              Registra un vendedor, domiciliario o administrador con PIN de acceso.
             </DialogDescription>
           </DialogHeader>
 
@@ -1892,34 +1833,18 @@ export default function StaffManager() {
             {newUserRole === "domiciliario" && (
               <div className="p-3 rounded-xl border border-sky-500/30 bg-sky-50/40 dark:bg-sky-950/20 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700 dark:text-sky-400">
-                  <IconBrandTelegram className="h-4 w-4" />
-                  Contacto y Vinculación con Telegram (Domiciliario)
+                  <IconPhone className="h-4 w-4" />
+                  Contacto (Domiciliario)
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Teléfono / Celular</Label>
-                    <Input
-                      placeholder="Ej. 3123456789"
-                      value={newUserPhone}
-                      onChange={(e) => setNewUserPhone(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                      className="h-8 text-xs rounded-lg bg-background"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Usuario Telegram (@usuario)</Label>
-                    <Input
-                      placeholder="Ej. @carlos_domi"
-                      value={newUserTelegram}
-                      onChange={(e) => setNewUserTelegram(e.target.value.trim())}
-                      className="h-8 text-xs rounded-lg bg-background"
-                    />
-                  </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-semibold">Teléfono / Celular</Label>
+                  <Input
+                    placeholder="Ej. 3123456789"
+                    value={newUserPhone}
+                    onChange={(e) => setNewUserPhone(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    className="h-8 text-xs rounded-lg bg-background"
+                  />
                 </div>
-                <p className="text-[10px] text-muted-foreground leading-snug">
-                  Para empezar a recibir pedidos y coordenadas GPS, el domiciliario solo debe enviar{" "}
-                  <strong className="text-foreground">/vincular {newUserPin || "SU_PIN"}</strong>
-                  {newUserPhone ? <> o <strong className="text-foreground">/vincular {newUserPhone}</strong></> : ""} al bot de Telegram.
-                </p>
               </div>
             )}
 
@@ -2057,7 +1982,7 @@ export default function StaffManager() {
               Editar Colaborador
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Modifica nombre, contacto Telegram, correo electrónico o rol en el sistema.
+              Modifica nombre, contacto, correo electrónico o rol en el sistema.
             </DialogDescription>
           </DialogHeader>
 
@@ -2109,69 +2034,21 @@ export default function StaffManager() {
               )}
             </div>
 
-            {(editRole === "domiciliario" || editPhone || editTelegram || editTelegramChatId) && (
+            {(editRole === "domiciliario" || editPhone) && (
               <div className="p-3 rounded-xl border border-sky-500/30 bg-sky-50/40 dark:bg-sky-950/20 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700 dark:text-sky-400">
-                    <IconBrandTelegram className="h-4 w-4" />
-                    Contacto y Telegram (Domiciliario)
-                  </div>
-                  {editTelegramChatId ? (
-                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/30">
-                      ● Vinculado
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-amber-500/30 text-amber-700 dark:text-amber-400 bg-amber-50/60 dark:bg-amber-950/30">
-                      Pendiente /vincular
-                    </Badge>
-                  )}
+                <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700 dark:text-sky-400">
+                  <IconPhone className="h-4 w-4" />
+                  Contacto (Domiciliario)
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Teléfono / Celular</Label>
-                    <Input
-                      placeholder="Ej. 3123456789"
-                      value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                      className="h-8 text-xs rounded-lg bg-background"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold">Usuario Telegram (@usuario)</Label>
-                    <Input
-                      placeholder="Ej. @carlos_domi"
-                      value={editTelegram}
-                      onChange={(e) => setEditTelegram(e.target.value.trim())}
-                      className="h-8 text-xs rounded-lg bg-background"
-                    />
-                  </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-semibold">Teléfono / Celular</Label>
+                  <Input
+                    placeholder="Ej. 3123456789"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    className="h-8 text-xs rounded-lg bg-background"
+                  />
                 </div>
-
-                {editTelegramChatId ? (
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
-                      Chat ID conectado: {editTelegramChatId}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setEditTelegramChatId(null)}
-                      className="h-6 px-2 text-[10px] text-destructive hover:text-destructive hover:bg-destructive/10 rounded-md"
-                    >
-                      Desvincular Telegram
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="text-[10px] text-muted-foreground leading-snug">
-                    Para recibir alertas y coordenadas GPS, el domiciliario debe enviar{" "}
-                    <strong className="text-foreground">
-                      /vincular {editPhone || "SU_PIN_O_CELULAR"}
-                    </strong>{" "}
-                    al bot de Telegram.
-                  </p>
-                )}
               </div>
             )}
 

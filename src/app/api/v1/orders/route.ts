@@ -3,7 +3,6 @@ import { db } from "@/lib/db"
 import { getSession, logAudit } from "@/lib/auth"
 import { getUserAllowedBranches } from "@/lib/branch"
 import { apiSuccess, apiError } from "@/lib/api-response"
-import { broadcastNewOrderToDrivers } from "@/lib/telegram-driver"
 
 export const dynamic = "force-dynamic"
 
@@ -321,13 +320,6 @@ export async function POST(req: NextRequest) {
       role: session?.role || "cliente",
       detail: `Pedido ${orderNumber} creado por $${total.toLocaleString("es-CO")} en negocio ${tenant.name}`,
     })
-
-    // Difundir automáticamente a los domiciliarios de la sede si no tiene conductor asignado
-    if (!createdOrder.deliveryDriverId) {
-      broadcastNewOrderToDrivers(createdOrder.id).catch((err) => {
-        console.warn("[Orders Broadcast Warning]:", err)
-      })
-    }
 
     return apiSuccess(
       {

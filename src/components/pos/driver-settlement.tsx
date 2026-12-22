@@ -52,7 +52,6 @@ import {
   IconHistory,
   IconSearch,
   IconRefresh,
-  IconBrandTelegram,
   IconClock,
   IconBuildingStore,
   IconCreditCard,
@@ -91,8 +90,6 @@ export interface DriverSettlementBucket {
   driverId: string | null
   driverName: string
   driverPhone: string | null
-  telegramUsername: string | null
-  telegramConnected: boolean
   isStaffDomiciliario: boolean
   unsettledCashOrders: SettlementOrderSummary[]
   unsettledCashCount: number
@@ -296,8 +293,7 @@ export function DriverSettlementView({
     return drivers.filter(
       (d) =>
         d.driverName.toLowerCase().includes(q) ||
-        (d.driverPhone && d.driverPhone.toLowerCase().includes(q)) ||
-        (d.telegramUsername && d.telegramUsername.toLowerCase().includes(q))
+        (d.driverPhone && d.driverPhone.toLowerCase().includes(q))
     )
   }, [data, driverSearch])
 
@@ -1046,14 +1042,6 @@ export function DriverSettlementView({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="text-sm font-bold text-foreground truncate">{myBucket.driverName}</h4>
-                        {myBucket.telegramConnected && (
-                          <Badge
-                            variant="outline"
-                            className="text-[9px] px-1.5 py-0 h-4 border-sky-500/30 text-sky-700 dark:text-sky-400 bg-sky-500/10 gap-0.5"
-                          >
-                            <IconBrandTelegram className="h-2.5 w-2.5" /> Telegram Activo
-                          </Badge>
-                        )}
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {myBucket.driverPhone ? `Tel: ${myBucket.driverPhone} · ` : ""}
@@ -1280,14 +1268,6 @@ export function DriverSettlementView({
                                   <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                                   En ruta
                                 </div>
-                              )}
-                              {d.telegramConnected && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[9px] px-1.5 py-0 h-4 border-sky-500/30 text-sky-700 dark:text-sky-400 bg-sky-500/10 gap-0.5"
-                                >
-                                  <IconBrandTelegram className="h-2.5 w-2.5" /> Telegram
-                                </Badge>
                               )}
                             </div>
                             <p className="text-[11px] text-muted-foreground">

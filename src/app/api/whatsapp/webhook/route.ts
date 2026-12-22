@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { processWhatsAppMessage } from "@/lib/whatsapp-agent"
 import { db } from "@/lib/db"
-import { handleIncomingCustomerLocation, extractCoordinates } from "@/lib/telegram-driver"
+import { handleIncomingCustomerLocation, extractCoordinates } from "@/lib/customer-location"
 
 export const dynamic = "force-dynamic"
 
@@ -130,7 +130,6 @@ export async function POST(req: NextRequest) {
         longitude: coordinates.longitude,
         addressName: locationAddressName,
         branchId,
-        channel: "whatsapp",
       })
 
       // Despachar respuesta de confirmación al cliente por WhatsApp

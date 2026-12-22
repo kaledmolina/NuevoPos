@@ -143,6 +143,7 @@ export async function POST(req: NextRequest) {
         isPrimary: user.isPrimary,
         tenantId: user.tenantId,
         tenantName: user.tenant?.name ?? null,
+        tenantSlug: user.tenant?.slug ?? null,
         tenantOwnerName: ownerName,
         tenantOwnerEmail: ownerEmail,
         allowedBranchIds,

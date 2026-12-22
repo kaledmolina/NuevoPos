@@ -156,8 +156,6 @@ interface StaffUser {
   role: string
   email?: string | null
   phone?: string | null
-  telegramUsername?: string | null
-  telegramChatId?: string | null
 }
 
 interface ProductItem {
@@ -303,7 +301,6 @@ export default function OrdersView() {
   const [showQuickAddDriver, setShowQuickAddDriver] = useState(false)
   const [quickDriverName, setQuickDriverName] = useState("")
   const [quickDriverPhone, setQuickDriverPhone] = useState("")
-  const [quickDriverTelegram, setQuickDriverTelegram] = useState("")
   const [quickDriverPin, setQuickDriverPin] = useState("1234")
   const [savingQuickDriver, setSavingQuickDriver] = useState(false)
 
@@ -791,8 +788,6 @@ export default function OrdersView() {
     setSavingQuickDriver(true)
     try {
       const cleanPhone = quickDriverPhone.trim() || null
-      let cleanTg = quickDriverTelegram.trim() || null
-      if (cleanTg && !cleanTg.startsWith("@")) cleanTg = `@${cleanTg}`
 
       const generatedEmail = cleanPhone
         ? `repartidor.${cleanPhone.replace(/\D/g, "")}@pos.local`
@@ -804,7 +799,6 @@ export default function OrdersView() {
           name: quickDriverName.trim(),
           email: generatedEmail,
           phone: cleanPhone,
-          telegramUsername: cleanTg,
           role: "domiciliario",
           pin: quickDriverPin.trim(),
         }),
@@ -818,7 +812,6 @@ export default function OrdersView() {
       setShowQuickAddDriver(false)
       setQuickDriverName("")
       setQuickDriverPhone("")
-      setQuickDriverTelegram("")
       setQuickDriverPin("1234")
     } catch (e) {
       console.error(e)
@@ -1034,19 +1027,6 @@ export default function OrdersView() {
     } catch (e) {
       console.error(e)
       toast.error((e as Error).message || "Error al actualizar estado de pago")
-    }
-  }
-
-  // Difundir pedido a todos los domiciliarios por Telegram (Primero en Aceptar)
-  const handleBroadcastOrder = async (orderId: string) => {
-    try {
-      const res = await apiFetch<{ ok: boolean; data?: { notifiedCount: number; message: string }; message?: string }>(
-        `/api/v1/orders/${orderId}/broadcast`,
-        { method: "POST" }
-      )
-      toast.success(res?.data?.message || res?.message || "Pedido difundido a los domiciliarios vía Telegram")
-    } catch (e) {
-      toast.error((e as Error).message || "Error al difundir pedido")
     }
   }
 
@@ -1440,7 +1420,7 @@ export default function OrdersView() {
                 <IconTruckDelivery className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
                 <div>
                   <strong>Adjudicación Primero en Aceptar:</strong> Al pulsar{" "}
-                  <span className="font-semibold">Tomar Pedido</span>, el sistema bloquea la orden para ti al instante (también sincronizado con Telegram). Si otro repartidor la tomó segundos antes, se te avisará para evitar dobles recorridos.
+                  <span className="font-semibold">Tomar Pedido</span>, el sistema bloquea la orden para ti al instante. Si otro repartidor la tomó segundos antes, se te avisará para evitar dobles recorridos.
                 </div>
               </div>
 
@@ -2758,18 +2738,6 @@ export default function OrdersView() {
 
                       {/* Acciones */}
                       <TableCell className="text-right space-x-1 whitespace-nowrap">
-                        {!order.deliveryDriverName && order.status !== "cancelado" && order.status !== "entregado" && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleBroadcastOrder(order.id)}
-                            className="h-7 text-xs rounded-lg px-2 border-dashed border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30"
-                            title="Difundir a todos los domiciliarios de la sede por Telegram (Primero en Aceptar)"
-                          >
-                            <IconSend className="h-3 w-3 mr-1" />
-                            Difundir
-                          </Button>
-                        )}
                         <Button
                           variant="outline"
                           size="sm"
@@ -2944,18 +2912,6 @@ export default function OrdersView() {
                               />
                             </div>
                             <div className="space-y-1">
-                              <Label className="text-[10px] font-semibold flex items-center gap-1">
-                                <span>Usuario de Telegram</span>
-                                <span className="text-[9px] text-muted-foreground font-normal">(@usuario)</span>
-                              </Label>
-                              <Input
-                                value={quickDriverTelegram}
-                                onChange={(e) => setQuickDriverTelegram(e.target.value.trim())}
-                                placeholder="Ej. @carlos_domi"
-                                className="h-8 text-xs rounded-lg bg-background"
-                              />
-                            </div>
-                            <div className="space-y-1">
                               <div className="flex items-center justify-between">
                                 <Label className="text-[10px] font-semibold">PIN de Acceso (4-8 dígitos) *</Label>
                               </div>
@@ -3017,15 +2973,6 @@ export default function OrdersView() {
                               <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-border text-foreground bg-muted/40">
                                 Repartidor
                               </Badge>
-                              {s.telegramChatId ? (
-                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 font-medium">
-                                  ● Telegram Activo
-                                </Badge>
-                              ) : s.telegramUsername ? (
-                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 font-medium">
-                                  {s.telegramUsername} (Pendiente /vincular)
-                                </Badge>
-                              ) : null}
                               {s.phone && <span className="text-[10px] text-muted-foreground">Tel: {s.phone}</span>}
                             </div>
                           </SelectItem>

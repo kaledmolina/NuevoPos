@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
         email: c.email || "",
         address: c.address || "",
         notes: c.notes || "",
-        channel: c.phone?.startsWith("tg_") ? "telegram" : "whatsapp",
+        channel: "whatsapp",
         creditLimit: c.creditAccount?.creditLimit || 0,
         balance: c.creditAccount?.balance || 0,
         ordersCount,
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
       }
     })
 
-    // 4. Incluir también contactos que han escrito por WhatsApp/Telegram pero aún no están en Client
+    // 4. Incluir también contactos que han escrito por WhatsApp pero aún no están en Client
     const existingPhoneSet = new Set(clients.map((c) => c.phone).filter(Boolean))
     const unregisteredContacts: any[] = []
 
@@ -130,13 +130,13 @@ export async function GET(req: NextRequest) {
 
         unregisteredContacts.push({
           id: `chat_${phone}`,
-          name: `Contacto ${phone.replace("tg_", "@")}`,
+          name: `Contacto ${phone}`,
           phone,
           document: "",
           email: "",
           address: "",
           notes: "Contacto captado vía mensajería",
-          channel: phone.startsWith("tg_") ? "telegram" : "whatsapp",
+          channel: "whatsapp",
           creditLimit: 0,
           balance: 0,
           ordersCount: 0,

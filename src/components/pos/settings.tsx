@@ -48,6 +48,8 @@ import {
   IconShirt,
   IconShoppingBag,
   IconCheck,
+  IconCopy,
+  IconExternalLink,
   IconSparkles,
   IconFileText,
   IconPhone,
@@ -113,7 +115,19 @@ export default function SettingsView() {
   const role = useAppStore((s) => s.role)
   const userName = useAppStore((s) => s.userName)
   const tenantName = useAppStore((s) => s.tenantName)
+  const tenantSlug = useAppStore((s) => s.tenantSlug)
   const refreshKey = useAppStore((s) => s.refreshKey)
+
+  // Enlace público del catálogo de la tienda
+  const [catalogUrl, setCatalogUrl] = useState("")
+  const [copiedCatalog, setCopiedCatalog] = useState(false)
+  useEffect(() => {
+    if (typeof window === "undefined" || !tenantSlug) {
+      setCatalogUrl("")
+      return
+    }
+    setCatalogUrl(`${window.location.origin}/tienda/${tenantSlug}`)
+  }, [tenantSlug])
 
   const isDemoAccount =
     (userName?.toLowerCase() === "admin" || userName?.toLowerCase() === "vendedor") &&
@@ -1015,6 +1029,62 @@ export default function SettingsView() {
               <Button onClick={handleSaveSettings} disabled={savingSettings} className="w-full sm:w-auto h-10 px-6 font-semibold shadow-xs">
                 {savingSettings ? <><IconRefresh className="h-4 w-4 mr-2 animate-spin" /> Guardando…</> : <><IconCheck className="h-4 w-4 mr-2" /> Guardar cambios</>}
               </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-xl shadow-xs border-border/80 overflow-hidden">
+            <CardHeader className="p-3.5 sm:p-4 pb-2 sm:pb-3 border-b bg-muted/20">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
+                  <IconShoppingBag className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm sm:text-base font-bold">Catálogo público en línea</CardTitle>
+                  <CardDescription className="text-xs">
+                    Comparte este enlace con tus clientes para que vean tus productos, seleccionen y hagan su pedido
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-3.5 sm:p-4 space-y-3">
+              {catalogUrl ? (
+                <>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Input readOnly value={catalogUrl} className="h-10 font-mono text-xs flex-1" aria-label="Enlace del catálogo público" />
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          navigator.clipboard.writeText(catalogUrl)
+                          setCopiedCatalog(true)
+                          toast.success("Enlace del catálogo copiado")
+                          setTimeout(() => setCopiedCatalog(false), 2000)
+                        }}
+                        className="h-10 text-xs font-semibold gap-1.5"
+                      >
+                        {copiedCatalog ? <IconCheck className="h-4 w-4 text-emerald-600" /> : <IconCopy className="h-4 w-4" />}
+                        {copiedCatalog ? "Copiado" : "Copiar enlace"}
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => window.open(catalogUrl, "_blank", "noopener,noreferrer")}
+                        className="h-10 text-xs font-semibold gap-1.5"
+                      >
+                        <IconExternalLink className="h-4 w-4" />
+                        Abrir catálogo
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Los clientes eligen productos y confirman su pedido desde esa página. El pedido llega a tu panel de <strong>Pedidos</strong> con los productos seleccionados, y puedes atenderlo también por WhatsApp.
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  El enlace del catálogo estará disponible cuando tu negocio tenga un identificador público asignado.
+                </p>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

@@ -40,7 +40,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   IconBrandWhatsapp,
-  IconBrandTelegram,
   IconSend,
   IconRobot,
   IconUser,
@@ -145,7 +144,7 @@ function playNotificationSound() {
 
 interface Conversation {
   phone: string
-  channel?: "whatsapp" | "telegram"
+  channel?: "whatsapp"
   careWindow?: CareWindow
   session?: {
     status: "abierta" | "pendiente" | "cerrada"
@@ -238,7 +237,7 @@ export interface ContactItem {
   email?: string
   address?: string
   notes?: string
-  channel: "whatsapp" | "telegram"
+  channel: "whatsapp"
   creditLimit: number
   balance: number
   ordersCount: number
@@ -305,9 +304,6 @@ interface BranchConfig {
   metaWabaId?: string | null
   metaAccessToken?: string | null
   metaVerifyToken?: string | null
-  telegramBotToken?: string | null
-  telegramBotUsername?: string | null
-  telegramEnabled?: boolean
   aiProvider?: "deepseek" | "openrouter"
   deepseekApiKey?: string | null
   deepseekModel: string
@@ -321,11 +317,9 @@ interface BranchConfig {
   hasDeepSeekKey?: boolean
   hasOpenRouterKey?: boolean
   hasMetaToken?: boolean
-  hasTelegramToken?: boolean
   deepseekApiKeyMasked?: string
   openrouterApiKeyMasked?: string
   metaAccessTokenMasked?: string
-  telegramBotTokenMasked?: string
 }
 
 export default function WhatsAppAgentView() {
@@ -375,7 +369,7 @@ export default function WhatsAppAgentView() {
   const [loadingConv, setLoadingConv] = useState(true)
   const [selectedPhone, setSelectedPhone] = useState<string | null>(null)
   const [searchFilter, setSearchFilter] = useState("")
-  const [statusFilter, setStatusFilter] = useState<"all" | "whatsapp" | "telegram" | "unread" | "with_orders" | "abiertas" | "cerradas">("all")
+  const [statusFilter, setStatusFilter] = useState<"all" | "whatsapp" | "unread" | "with_orders" | "abiertas" | "cerradas">("all")
 
   // Mensajes del chat seleccionado
   const [chatMessages, setChatMessages] = useState<Message[]>([])
@@ -484,18 +478,14 @@ export default function WhatsAppAgentView() {
   const [simText, setSimText] = useState("")
   const [simPhone, setSimPhone] = useState("+573105551234")
   const [simCustomerName, setSimCustomerName] = useState("Carlos Mendoza")
-  const [simChannel, setSimChannel] = useState<"whatsapp" | "telegram">("whatsapp")
   const [simulating, setSimulating] = useState(false)
 
   const openSimModal = () => {
     if (selectedPhone) {
       setSimPhone(selectedPhone)
-      const isTg = selectedPhone.startsWith("tg_") || selectedConv?.channel === "telegram"
-      setSimChannel(isTg ? "telegram" : "whatsapp")
-      setSimCustomerName(selectedConv?.client?.name || (isTg ? "Usuario Telegram" : "Cliente WhatsApp"))
+      setSimCustomerName(selectedConv?.client?.name || "Cliente WhatsApp")
     } else {
       setSimPhone("+573105551234")
-      setSimChannel("whatsapp")
       setSimCustomerName("Carlos Mendoza")
     }
     setSimModalOpen(true)
@@ -509,9 +499,6 @@ export default function WhatsAppAgentView() {
     metaWabaId: "",
     metaAccessToken: "",
     metaVerifyToken: "omnipos_verify_token_2026",
-    telegramBotToken: "",
-    telegramBotUsername: "",
-    telegramEnabled: false,
     aiProvider: "deepseek",
     deepseekApiKey: "",
     deepseekModel: "deepseek-chat",
@@ -526,19 +513,16 @@ export default function WhatsAppAgentView() {
   const [loadingConfig, setLoadingConfig] = useState(false)
   const [savingConfig, setSavingConfig] = useState(false)
   const [testingAi, setTestingAi] = useState(false)
-  const [testingTelegram, setTestingTelegram] = useState(false)
   const [testingMeta, setTestingMeta] = useState(false)
   const [metaConnectionStatus, setMetaConnectionStatus] = useState<"idle" | "ok" | "error">("idle")
   const [metaConnectionDetail, setMetaConnectionDetail] = useState<string>("")
   const [showApiKey, setShowApiKey] = useState(false)
   const [showOpenRouterKey, setShowOpenRouterKey] = useState(false)
   const [showMetaToken, setShowMetaToken] = useState(false)
-  const [showTelegramToken, setShowTelegramToken] = useState(false)
   const [isCustomModel, setIsCustomModel] = useState(false)
   const [customOpenRouterModel, setCustomOpenRouterModel] = useState("")
   const [copiedUrl, setCopiedUrl] = useState(false)
   const [copiedToken, setCopiedToken] = useState(false)
-  const [copiedTgWebhook, setCopiedTgWebhook] = useState(false)
 
   // Modal interactivo de WABA ID para plantillas de Meta Cloud API
   const [wabaModalOpen, setWabaModalOpen] = useState(false)
@@ -619,9 +603,6 @@ export default function WhatsAppAgentView() {
           deepseekApiKey: res.config.deepseekApiKeyMasked || "",
           openrouterApiKey: res.config.openrouterApiKeyMasked || "",
           metaAccessToken: res.config.metaAccessTokenMasked || "",
-          telegramBotToken: res.config.telegramBotTokenMasked || res.config.telegramBotToken || "",
-          telegramBotUsername: res.config.telegramBotUsername || "",
-          telegramEnabled: Boolean(res.config.telegramEnabled),
         })
         if (res.config.aiProvider === "openrouter" || res.config.hasOpenRouterKey) {
           checkOpenRouterQuota(false)
@@ -1226,78 +1207,6 @@ export default function WhatsAppAgentView() {
     }
   }
 
-  // Probar y conectar Bot de Telegram
-  const handleTestTelegram = async () => {
-    if (!config.telegramBotToken?.trim()) {
-      toast.error("Ingresa el Bot Token proporcionado por @BotFather")
-      return
-    }
-    setTestingTelegram(true)
-    try {
-      const res = await apiFetch<{
-        ok: boolean
-        bot: { id: number; first_name: string; username: string }
-        webhookUrl: string
-        webhookSet: boolean
-        webhookStatusNote: string
-        message: string
-        error?: string
-      }>("/api/telegram/test", {
-        method: "POST",
-        body: JSON.stringify({
-          token: config.telegramBotToken,
-          branchId: currentBranchId,
-          action: "connect",
-        }),
-      })
-
-      if (res && res.ok) {
-        toast.success(res.message || `¡Bot ${res.bot.username} conectado!`)
-        if (res.webhookStatusNote) {
-          toast.info(res.webhookStatusNote)
-        }
-        setConfig((c) => ({
-          ...c,
-          telegramBotUsername: res.bot.username,
-          telegramEnabled: true,
-          hasTelegramToken: true,
-        }))
-        loadBranchConfig(currentBranchId)
-      } else {
-        toast.error(res.error || "No se pudo conectar con el bot de Telegram")
-      }
-    } catch (e) {
-      toast.error("Error al conectar Telegram: " + (e as Error).message)
-    } finally {
-      setTestingTelegram(false)
-    }
-  }
-
-  // Desvincular Bot de Telegram
-  const handleDisconnectTelegram = async () => {
-    if (!confirm("¿Deseas desvincular el bot de Telegram de esta sede?")) return
-    try {
-      await apiFetch("/api/telegram/test", {
-        method: "POST",
-        body: JSON.stringify({
-          branchId: currentBranchId,
-          action: "disconnect",
-        }),
-      })
-      toast.success("Bot de Telegram desvinculado con éxito")
-      setConfig((c) => ({
-        ...c,
-        telegramBotToken: "",
-        telegramBotUsername: "",
-        telegramEnabled: false,
-        hasTelegramToken: false,
-      }))
-      loadBranchConfig(currentBranchId)
-    } catch (e) {
-      toast.error("Error al desvincular: " + (e as Error).message)
-    }
-  }
-
   // Sincronizar plantillas con Meta Cloud API
   const handleSyncTemplates = async (wabaIdParam?: string | React.MouseEvent) => {
     let explicitWaba = typeof wabaIdParam === "string" ? wabaIdParam.trim() : (config.metaWabaId?.trim() || undefined)
@@ -1451,8 +1360,7 @@ export default function WhatsAppAgentView() {
   const handleSendAgentMessage = async () => {
     if (!selectedPhone || !agentReplyText.trim() || sendingReply) return
 
-    const isTg = selectedPhone.startsWith("tg_") || selectedConv?.channel === "telegram"
-    const isWindowExpired = !isTg && selectedConv?.careWindow && !selectedConv.careWindow.isOpen
+    const isWindowExpired = selectedConv?.careWindow && !selectedConv.careWindow.isOpen
 
     // Si la ventana de 24 horas está cerrada, bloquear texto libre según la política de Meta
     if (isWindowExpired) {
@@ -1490,7 +1398,7 @@ export default function WhatsAppAgentView() {
       if (res && res.ok) {
         await loadMessages(selectedPhone, true)
         loadConversations(false)
-        toast.success(isTg ? "Mensaje enviado por Telegram" : "Mensaje enviado por WhatsApp")
+        toast.success("Mensaje enviado por WhatsApp")
       }
     } catch (e) {
       toast.error("Error al enviar mensaje: " + (e as Error).message)
@@ -1504,8 +1412,8 @@ export default function WhatsAppAgentView() {
   // Simular mensaje de entrada con IA DeepSeek u OpenRouter
   const handleSimulateInbound = async (presetText?: string) => {
     const text = (presetText || simText).trim()
-    const targetPhone = (simPhone || selectedPhone || (simChannel === "telegram" ? "tg_573105551234" : "+573105551234")).trim()
-    const targetName = (simCustomerName || selectedConv?.client?.name || (simChannel === "telegram" ? "Carlos (Telegram)" : "Carlos Mendoza")).trim()
+    const targetPhone = (simPhone || selectedPhone || "+573105551234").trim()
+    const targetName = (simCustomerName || selectedConv?.client?.name || "Carlos Mendoza").trim()
 
     if (!text) {
       toast.error("Ingresa el mensaje a simular")
@@ -1527,7 +1435,6 @@ export default function WhatsAppAgentView() {
           customerName: targetName,
           message: text,
           branchId: currentBranchId,
-          channel: simChannel,
         }),
       })
 
@@ -1796,14 +1703,11 @@ export default function WhatsAppAgentView() {
     }
   }
 
-  const copyToClipboard = (text: string, type: "url" | "token" | "tg_url") => {
+  const copyToClipboard = (text: string, type: "url" | "token") => {
     navigator.clipboard.writeText(text)
     if (type === "url") {
       setCopiedUrl(true)
       setTimeout(() => setCopiedUrl(false), 2000)
-    } else if (type === "tg_url") {
-      setCopiedTgWebhook(true)
-      setTimeout(() => setCopiedTgWebhook(false), 2000)
     } else {
       setCopiedToken(true)
       setTimeout(() => setCopiedToken(false), 2000)
@@ -1815,21 +1719,15 @@ export default function WhatsAppAgentView() {
     ? `${window.location.origin}/api/whatsapp/webhook`
     : "https://tudominio.com/api/whatsapp/webhook"
 
-  const tgWebhookUrl = typeof window !== "undefined"
-    ? `${window.location.origin}/api/telegram/webhook?branchId=${currentBranchId}`
-    : `https://tudominio.com/api/telegram/webhook?branchId=${currentBranchId}`
-
   // Filtrado de conversaciones
   const filteredConversations = conversations.filter((c) => {
-    const isTg = c.channel === "telegram" || c.phone.startsWith("tg_")
     const matchesSearch =
       c.phone.includes(searchFilter) ||
       (c.client?.name || "").toLowerCase().includes(searchFilter.toLowerCase()) ||
       (c.lastMessage?.text || "").toLowerCase().includes(searchFilter.toLowerCase())
 
     if (!matchesSearch) return false
-    if (statusFilter === "whatsapp") return !isTg
-    if (statusFilter === "telegram") return isTg
+    if (statusFilter === "whatsapp") return true
     if (statusFilter === "unread") return c.unreadCount > 0
     if (statusFilter === "with_orders") return c.latestOrder !== null
     if (statusFilter === "abiertas") return (c.session?.status || "abierta") !== "cerrada"
@@ -1893,15 +1791,9 @@ export default function WhatsAppAgentView() {
                   DeepSeek Pendiente
                 </Badge>
               )}
-              {config.telegramBotUsername && config.telegramEnabled && (
-                <Badge variant="outline" className="text-[10px] font-mono tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 gap-1">
-                  <IconBrandTelegram className="h-3 w-3 text-blue-500" />
-                  Telegram ({config.telegramBotUsername})
-                </Badge>
-              )}
             </div>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Omnicanal 24/7 (WhatsApp + Telegram), catálogo inteligente, pedidos automáticos y fiados por sede.
+              Atención 24/7 por WhatsApp, catálogo inteligente, pedidos automáticos y fiados por sede.
             </p>
           </div>
         </div>
@@ -2078,15 +1970,6 @@ export default function WhatsAppAgentView() {
                   <IconBrandWhatsapp className="h-3 w-3" /> WA
                 </button>
                 <button
-                  onClick={() => setStatusFilter("telegram")}
-                  className={cn(
-                    "px-1.5 py-0.5 rounded-md font-semibold transition-colors cursor-pointer flex items-center gap-1",
-                    statusFilter === "telegram" ? "bg-blue-600 text-white" : "text-zinc-500 hover:text-foreground"
-                  )}
-                >
-                  <IconBrandTelegram className="h-3 w-3" /> TG
-                </button>
-                <button
                   onClick={() => setStatusFilter("unread")}
                   className={cn(
                     "px-2 py-0.5 rounded-md font-semibold transition-colors cursor-pointer",
@@ -2126,14 +2009,13 @@ export default function WhatsAppAgentView() {
                   <IconMessageCircle className="h-8 w-8 text-zinc-300 dark:text-zinc-700 mx-auto" />
                   <p className="font-semibold">Sin conversaciones aún en esta sede</p>
                   <p className="text-[11px] text-zinc-400">
-                    Usa "+ Simular Mensaje" para probar el bot con WhatsApp o Telegram.
+                    Usa "+ Simular Mensaje" para probar el bot con WhatsApp.
                   </p>
                 </div>
               ) : (
                 filteredConversations.map((c) => {
                   const isSelected = selectedPhone === c.phone
-                  const isTg = c.channel === "telegram" || c.phone.startsWith("tg_")
-                  const displayName = c.client?.name || (isTg ? `Telegram (@${c.phone.replace("tg_", "")})` : `Contacto (${c.phone.slice(-4)})`)
+                  const displayName = c.client?.name || `Contacto (${c.phone.slice(-4)})`
                   // Color del avatar determinístico según el nombre
                   const avatarColors = [
                     "bg-violet-500 text-white", "bg-emerald-500 text-white", "bg-blue-500 text-white",
@@ -2141,7 +2023,7 @@ export default function WhatsAppAgentView() {
                     "bg-indigo-500 text-white", "bg-amber-500 text-white",
                   ]
                   const colorIdx = displayName.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % avatarColors.length
-                  const avatarColor = isTg ? "bg-blue-600 text-white" : avatarColors[colorIdx]
+                  const avatarColor = avatarColors[colorIdx]
                   const lastMsgTime = c.lastMessage
                     ? (() => {
                         const d = new Date(c.lastMessage.createdAt)
@@ -2174,10 +2056,7 @@ export default function WhatsAppAgentView() {
                         <span className={cn(
                           "absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-white dark:bg-zinc-900 shadow-xs flex items-center justify-center border border-zinc-200/80 dark:border-zinc-700"
                         )}>
-                          {isTg
-                            ? <IconBrandTelegram className="h-2.5 w-2.5 text-blue-500" />
-                            : <IconBrandWhatsapp className="h-2.5 w-2.5 text-emerald-500" />
-                          }
+                          <IconBrandWhatsapp className="h-2.5 w-2.5 text-emerald-500" />
                         </span>
                         {c.unreadCount > 0 && (
                           <span className="absolute -top-1 -right-1 h-4.5 min-w-[18px] px-1 bg-emerald-500 text-white rounded-full text-[9px] font-black flex items-center justify-center shadow-xs">
@@ -2270,14 +2149,13 @@ export default function WhatsAppAgentView() {
                 <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between gap-3 shrink-0">
                   <div className="flex items-center gap-3 min-w-0">
                     {(() => {
-                      const isTg = selectedPhone.startsWith("tg_") || selectedConv.channel === "telegram"
-                      const displayName = selectedConv.client?.name || (isTg ? `Telegram (@${selectedPhone.replace("tg_", "")})` : `Contacto (${selectedPhone.slice(-4)})`)
+                      const displayName = selectedConv.client?.name || `Contacto (${selectedPhone.slice(-4)})`
                       const currentStatus = selectedConv.session?.status || "abierta"
                       return (
                         <>
                           <div className={cn(
                             "h-10 w-10 rounded-full font-bold flex items-center justify-center text-xs shrink-0 relative shadow-2xs",
-                            isTg ? "bg-blue-600 text-white" : "bg-emerald-600 text-white"
+                            "bg-emerald-600 text-white"
                           )}>
                             {displayName.slice(0, 2).toUpperCase()}
                             <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-white dark:bg-zinc-900 flex items-center justify-center shadow-xs">
@@ -2350,8 +2228,8 @@ export default function WhatsAppAgentView() {
                             {/* Subtítulo limpio: Número + Sede + Ventana 24h Meta + Live */}
                             <div className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 flex-wrap">
                               <span className="inline-flex items-center gap-1 font-mono">
-                                {isTg ? <IconBrandTelegram className="h-3 w-3 text-blue-500" /> : <IconBrandWhatsapp className="h-3 w-3 text-emerald-600" />}
-                                {isTg ? `Telegram: ${selectedPhone.replace("tg_", "")}` : selectedPhone}
+                                <IconBrandWhatsapp className="h-3 w-3 text-emerald-600" />
+                                {selectedPhone}
                               </span>
                               <span>·</span>
                               <span>{activeBranch?.name || "Principal"}</span>
@@ -2770,8 +2648,7 @@ export default function WhatsAppAgentView() {
 
                 {/* Banner de Ventana 24h Meta Expirada: Obligatorio usar Plantilla Oficial */}
                 {(() => {
-                  const isTg = selectedPhone.startsWith("tg_") || selectedConv.channel === "telegram"
-                  const isWindowExpired = !isTg && selectedConv.careWindow && !selectedConv.careWindow.isOpen
+                  const isWindowExpired = selectedConv.careWindow && !selectedConv.careWindow.isOpen
                   if (!isWindowExpired) return null
 
                   return (
@@ -2807,8 +2684,7 @@ export default function WhatsAppAgentView() {
 
                 {/* Input de respuesta manual del agente */}
                 {(() => {
-                  const isTg = selectedPhone.startsWith("tg_") || selectedConv.channel === "telegram"
-                  const isWindowExpired = !isTg && selectedConv.careWindow && !selectedConv.careWindow.isOpen
+                  const isWindowExpired = selectedConv.careWindow && !selectedConv.careWindow.isOpen
 
                   return (
                     <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0 space-y-2">
@@ -2839,8 +2715,6 @@ export default function WhatsAppAgentView() {
                             placeholder={
                               isWindowExpired
                                 ? "Ventana 24h cerrada por política de Meta. Usa una Plantilla para iniciar..."
-                                : isTg
-                                ? "Respuesta por Telegram... (Enter = enviar, Shift+Enter = nueva línea)"
                                 : "Respuesta por WhatsApp... (Enter = enviar, Shift+Enter = nueva línea)"
                             }
                             rows={1}
@@ -2933,15 +2807,9 @@ export default function WhatsAppAgentView() {
                     <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
                       Ficha del Cliente
                     </span>
-                    {selectedConv.channel === "telegram" || selectedConv.phone.startsWith("tg_") ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                        <IconBrandTelegram className="h-3 w-3" /> Telegram
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <IconBrandWhatsapp className="h-3 w-3" /> WhatsApp
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      <IconBrandWhatsapp className="h-3 w-3" /> WhatsApp
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -2998,9 +2866,7 @@ export default function WhatsAppAgentView() {
                           {selectedConv.client?.name || `Cliente (${selectedConv.phone.slice(-4)})`}
                         </p>
                         <p className="text-[11px] text-zinc-500 font-mono truncate">
-                          {selectedConv.phone.startsWith("tg_")
-                            ? `ID Telegram: ${selectedConv.phone.replace("tg_", "")}`
-                            : selectedConv.phone}
+                          {selectedConv.phone}
                         </p>
                       </div>
 
@@ -3608,7 +3474,7 @@ export default function WhatsAppAgentView() {
                 Directorio de Contactos & Audiencia CRM
               </h2>
               <p className="text-xs text-zinc-500">
-                Gestiona tus clientes de WhatsApp y Telegram, exporta listas a Excel o importa nuevos contactos para difusiones.
+                Gestiona tus clientes de WhatsApp, exporta listas a Excel o importa nuevos contactos para difusiones.
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -3793,11 +3659,7 @@ export default function WhatsAppAgentView() {
                         </td>
                         <td className="p-3 font-mono text-[11px]">
                           <div className="flex items-center gap-1.5">
-                            {contact.channel === "telegram" ? (
-                              <IconBrandTelegram className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                            ) : (
-                              <IconBrandWhatsapp className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                            )}
+                            <IconBrandWhatsapp className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                             <span>{contact.phone}</span>
                           </div>
                         </td>
@@ -4646,136 +4508,7 @@ export default function WhatsAppAgentView() {
                 </CardContent>
               </Card>
 
-              {/* Tarjeta 3: Conexión Telegram (BotFather) */}
-              <Card className="rounded-2xl border-zinc-200 dark:border-zinc-800 shadow-sm">
-                <CardHeader className="p-4 pb-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <IconBrandTelegram className="h-4 w-4 text-blue-500" />
-                      <CardTitle className="text-sm font-bold text-zinc-950 dark:text-white">
-                        Conexión Telegram (BotFather)
-                      </CardTitle>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                        {config.telegramEnabled ? "Activo" : "Inactivo"}
-                      </span>
-                      <Switch
-                        checked={Boolean(config.telegramEnabled)}
-                        onCheckedChange={(checked) => setConfig((c) => ({ ...c, telegramEnabled: checked }))}
-                      />
-                    </div>
-                  </div>
-                  <p className="text-xs text-zinc-500">
-                    Conecta un bot oficial de Telegram creado en @BotFather para responder clientes y tomar pedidos por Telegram.
-                  </p>
-                </CardHeader>
-
-                <CardContent className="p-4 space-y-3">
-                  {/* Token de Telegram */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-bold">Telegram Bot Token (HTTP API)</Label>
-                      <a
-                        href="https://t.me/BotFather"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-medium"
-                      >
-                        Crear Bot en @BotFather <IconExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                    <div className="relative">
-                      <Input
-                        type={showTelegramToken ? "text" : "password"}
-                        value={config.telegramBotToken || ""}
-                        onChange={(e) => setConfig((c) => ({ ...c, telegramBotToken: e.target.value }))}
-                        placeholder="1234567890:ABCdefGhIJKlmNoPQRsTUVwxyZ_1234567"
-                        className="pr-10 h-9 text-xs font-mono bg-zinc-50 dark:bg-zinc-950"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowTelegramToken(!showTelegramToken)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-                      >
-                        {showTelegramToken ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Bot Conectado Info */}
-                  {config.telegramBotUsername && (
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 text-xs">
-                      <div className="flex items-center gap-2">
-                        <IconBrandTelegram className="h-4 w-4 text-blue-500 shrink-0" />
-                        <div>
-                          <p className="font-bold text-blue-950 dark:text-blue-100">
-                            Bot Vinculado: <span className="font-mono text-blue-600 dark:text-blue-400">{config.telegramBotUsername}</span>
-                          </p>
-                          <p className="text-[11px] text-blue-800 dark:text-blue-300">
-                            Atendiendo clientes de {activeBranch?.name || "esta sede"}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <a
-                          href={`https://t.me/${config.telegramBotUsername.replace("@", "")}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 hover:underline px-2 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-blue-200 dark:border-blue-800 flex items-center gap-1"
-                        >
-                          Abrir Chat <IconExternalLink className="h-3 w-3" />
-                        </a>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={handleDisconnectTelegram}
-                          className="h-7 text-[11px] text-rose-600 hover:text-rose-700 px-2 cursor-pointer"
-                        >
-                          Desvincular
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Botón de Conexión & Webhook */}
-                  <div className="space-y-2 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleTestTelegram}
-                      disabled={testingTelegram}
-                      className="w-full text-xs h-9 rounded-xl gap-1.5 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-700 dark:text-blue-300 cursor-pointer"
-                    >
-                      <IconBrandTelegram className={cn("h-4 w-4 text-blue-500", testingTelegram && "animate-spin")} />
-                      {testingTelegram ? "Verificando con Telegram…" : "Probar y Conectar Bot de Telegram"}
-                    </Button>
-
-                    {/* Webhook URL Helper */}
-                    <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">
-                        URL Webhook de Telegram para esta sede
-                      </span>
-                      <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-white dark:bg-zinc-900 border text-[11px] font-mono">
-                        <span className="truncate">{tgWebhookUrl}</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => copyToClipboard(tgWebhookUrl, "tg_url")}
-                          className="h-6 text-[10px] px-2 cursor-pointer"
-                        >
-                          {copiedTgWebhook ? <IconCheck className="h-3 w-3 text-emerald-600" /> : <IconCopy className="h-3 w-3" />}
-                        </Button>
-                      </div>
-                      <p className="text-[10px] text-zinc-500">
-                        Al hacer clic en &quot;Probar y Conectar&quot;, OmniPOS registra este webhook automáticamente en los servidores de Telegram.
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Tarjeta 4: Optimización y Ahorro de Tokens */}
+              {/* Tarjeta 3: Optimización y Ahorro de Tokens */}
               <Card className="rounded-2xl border-zinc-200 dark:border-zinc-800 shadow-sm bg-zinc-50/50 dark:bg-zinc-950/40">
                 <CardHeader className="p-4 pb-2">
                   <div className="flex items-center gap-2">
@@ -4828,53 +4561,14 @@ export default function WhatsAppAgentView() {
           </DialogHeader>
 
           <div className="space-y-3 pt-2">
-            {/* Selector de Canal a Simular */}
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800">
-              <span className="text-[11px] font-semibold text-zinc-500">Canal de entrada:</span>
-              <div className="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimChannel("whatsapp")
-                    if (simPhone.startsWith("tg_")) setSimPhone("+573105551234")
-                  }}
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-                    simChannel === "whatsapp"
-                      ? "bg-emerald-600 text-white shadow-2xs"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
-                  )}
-                >
-                  <IconBrandWhatsapp className="h-3.5 w-3.5" /> WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimChannel("telegram")
-                    if (!simPhone.startsWith("tg_")) setSimPhone("tg_573105551234")
-                  }}
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-                    simChannel === "telegram"
-                      ? "bg-blue-600 text-white shadow-2xs"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
-                  )}
-                >
-                  <IconBrandTelegram className="h-3.5 w-3.5" /> Telegram
-                </button>
-              </div>
-            </div>
-
             {/* Datos del Cliente simulado */}
             <div className="grid grid-cols-2 gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">
-                  {simChannel === "telegram" ? "Telegram Chat ID / User" : "Teléfono / WhatsApp"}
-                </Label>
+                <Label className="text-[11px] font-semibold">Teléfono / WhatsApp</Label>
                 <Input
                   value={simPhone}
                   onChange={(e) => setSimPhone(e.target.value)}
-                  placeholder={simChannel === "telegram" ? "tg_573105551234" : "+573105551234"}
+                  placeholder="+573105551234"
                   className="h-8 text-xs font-mono rounded-lg"
                 />
               </div>
@@ -4883,7 +4577,7 @@ export default function WhatsAppAgentView() {
                 <Input
                   value={simCustomerName}
                   onChange={(e) => setSimCustomerName(e.target.value)}
-                  placeholder={simChannel === "telegram" ? "Carlos (Telegram)" : "Carlos Mendoza"}
+                  placeholder="Carlos Mendoza"
                   className="h-8 text-xs rounded-lg"
                 />
               </div>

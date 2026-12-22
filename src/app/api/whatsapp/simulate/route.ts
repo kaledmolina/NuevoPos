@@ -15,7 +15,6 @@ export async function POST(req: NextRequest) {
       phone = "+573001234567",
       customerName = "Cliente de Prueba",
       branchId: bodyBranchId,
-      channel = "whatsapp",
     } = body
     const targetBranchId = bodyBranchId || (branchAccess instanceof NextResponse ? null : branchAccess.branchId)
 
@@ -28,7 +27,6 @@ export async function POST(req: NextRequest) {
       customerName,
       message,
       branchId: targetBranchId,
-      channel,
     })
 
     return NextResponse.json({

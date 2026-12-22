@@ -1,6 +1,5 @@
 import { db, ensureMySqlTextColumns } from "@/lib/db"
 import { getDeliveryConfig, resolveDeliveryFee, formatDeliveryPromptContext } from "@/lib/delivery-config"
-import { broadcastNewOrderToDrivers, sendTelegramDirect } from "@/lib/telegram-driver"
 import {
   ensureActiveConversationSession,
   closeConversationSession,
@@ -30,6 +29,9 @@ export const GENERAL_QUERY_WORDS = new Set([
   "lista", "precios", "precio", "costo", "cuanto", "cuantos", "cuantas", "vale", "valen",
   "cuesta", "cuestan", "muestrame", "menu", "servicios", "articulos", "stock", "medicamentos",
   "medicamento", "remedios", "remedio", "droga", "drogas", "farmacia", "drogueria", "tienda",
+  "comida", "plato", "platos", "bebida", "bebidas", "almuerzo", "desayuno", "cena", "pizza",
+  "hamburguesa", "cafe", "postre", "ropa", "camisa", "camiseta", "pantalon", "zapatos",
+  "tenis", "herramienta", "herramientas", "tornillo", "pintura", "material", "materiales",
   "consigues", "consigue", "pides", "pide", "das", "da", "regalas", "regala", "ofreces", "ofrece",
   "manejan", "maneja", "llevas", "lleva", "traes", "trae", "haces", "hace", "enviar", "envias",
   "envia", "mandas", "manda", "pedir", "pido", "comprar", "compro", "ordenar", "recomiendas",
@@ -41,6 +43,68 @@ export const GENERAL_QUERY_WORDS = new Set([
   "direccion", "barrio", "calle", "carrera", "cra", "cll", "av", "apto", "casa", "lote", "manzana",
   "saldo", "deuda", "debo", "cuenta", "fiado", "abono", "pagar", "pago", "cancelo", "cancelar"
 ])
+
+/**
+ * Etiqueta legible del tipo de negocio según el rubro del tenant,
+ * para que el agente adapte su vocabulario a cualquier comercio.
+ */
+export function describeBusinessRubro(rubro?: string | null): string {
+  const key = (rubro || "").toLowerCase().trim()
+  const labels: Record<string, string> = {
+    drogueria: "droguería / farmacia",
+    tienda: "tienda de barrio / minimarket",
+    ferreteria: "ferretería / materiales de construcción",
+    ropa: "tienda de ropa y calzado",
+    general: "comercio general",
+    restaurante: "restaurante / comida",
+    panaderia: "panadería",
+    cafeteria: "cafetería",
+    belleza: "salud y belleza",
+    papeleria: "papelería",
+    licorera: "licorería",
+  }
+  return labels[key] || "comercio"
+}
+
+/**
+ * Saludo adaptable: usa el mensaje configurado por la sede o construye uno
+ * genérico que presenta el negocio y muestra productos reales de su catálogo.
+ */
+async function buildAdaptiveGreeting(params: {
+  branch: any
+  config: any
+  clientName?: string | null
+}): Promise<string> {
+  const { branch, config, clientName } = params
+  const configuredWelcome = config?.welcomeMessage?.trim()
+  const genericDefaultWelcome = "¡Hola! Bienvenido a nuestro servicio de atención por WhatsApp. ¿En qué te podemos colaborar hoy?"
+  if (configuredWelcome && configuredWelcome !== genericDefaultWelcome) return configuredWelcome
+
+  const branchName = branch?.name || "nuestra tienda"
+  const rubroLabel = describeBusinessRubro(branch?.tenant?.rubro)
+
+  let featured: { name: string; price: number }[] = []
+  try {
+    featured = await db.product.findMany({
+      where: { active: true, stock: { gt: 0 }, ...(branch?.id ? { branchId: branch.id } : {}) },
+      select: { name: true, price: true },
+      orderBy: { name: "asc" },
+      take: 4,
+    })
+  } catch {
+    featured = []
+  }
+
+  const greetingName = clientName ? ` ${clientName}` : ""
+  const catalogLine =
+    featured.length > 0
+      ? `\n\nHoy tenemos disponible:\n${featured
+          .map((p) => `• *${p.name}* — $${p.price.toLocaleString("es-CO")}`)
+          .join("\n")}\n\nDime cuál te gusta (o el producto que buscas) y con gusto te tomo el pedido.`
+      : `\n\nCuéntame qué producto buscas y con gusto te confirmo precio y disponibilidad.`
+
+  return `¡Hola${greetingName}! 👋 Bienvenido a *${branchName}* (${rubroLabel}). Con gusto te atiendo.${catalogLine}`
+}
 
 /**
  * Detecta si el cliente pidió explícitamente un SEGUNDO pedido o pedido adicional distinto.
@@ -174,42 +238,6 @@ function mergePaymentIntoDeliveryNotes(
 }
 
 /**
- * Si un pedido actualizado ya tenía un domiciliario asignado con Telegram, le notifica el nuevo detalle de pago/cambio.
- */
-async function notifyAssignedDriverPaymentUpdate(
-  order: { orderNumber: string; branchId: string | null; deliveryDriverId: string | null; total: number; paymentMethod: string },
-  newPaymentNote: string
-): Promise<void> {
-  if (!order.deliveryDriverId) return
-  try {
-    const driver = await db.user.findUnique({
-      where: { id: order.deliveryDriverId },
-      select: { telegramChatId: true },
-    })
-    if (!driver?.telegramChatId) return
-
-    let config = order.branchId
-      ? await db.whatsAppConfig.findUnique({ where: { branchId: order.branchId } })
-      : null
-    if (!config || !config.telegramBotToken) {
-      config = await db.whatsAppConfig.findFirst({
-        where: { telegramEnabled: true, telegramBotToken: { not: null } },
-      })
-    }
-    const botToken = config?.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN
-    if (!botToken) return
-
-    await sendTelegramDirect(
-      botToken,
-      driver.telegramChatId,
-      `🔄 *ACTUALIZACIÓN DE PAGO — Orden #${order.orderNumber}*\n\n${newPaymentNote}`
-    )
-  } catch (err) {
-    console.warn("[notifyAssignedDriverPaymentUpdate warning]:", err)
-  }
-}
-
-/**
  * Detecta si un mensaje es ajeno a la actividad comercial de la tienda
  * (cálculos matemáticos, tareas, chistes, preguntas de cultura general, etc.)
  * para rechazarlo de inmediato sin gastar tokens ni llamar a la API LLM.
@@ -227,6 +255,8 @@ export function detectOffTopicQuery(message: string): { isOffTopic: boolean; rea
     "comprar", "compro", "quiero", "necesito", "tienen", "venden", "vende", "hay",
     "disponible", "disponibles", "catalogo", "menu", "stock", "medicamento", "pastilla",
     "jarabe", "droga", "farmacia", "tienda", "direccion", "barrio", "efectivo", "transferencia",
+    "comida", "plato", "platos", "bebida", "bebidas", "almuerzo", "desayuno", "pizza", "ropa",
+    "camisa", "pantalon", "zapatos", "herramienta", "herramientas", "tornillo", "pintura",
     "nequi", "daviplata", "bancolombia", "fiado", "deuda", "abono", "saldo", "cuenta"
   ]
 
@@ -339,7 +369,7 @@ interface QueuedMessageTask {
     customerName?: string
     message: string
     branchId?: string | null
-    channel?: "whatsapp" | "telegram"
+    channel?: "whatsapp"
   }
   resolve: (res: BotProcessResult) => void
   reject: (err: any) => void
@@ -378,11 +408,10 @@ export async function processWhatsAppMessage(params: {
   customerName?: string
   message: string
   branchId?: string | null
-  channel?: "whatsapp" | "telegram"
+  channel?: "whatsapp"
 }): Promise<BotProcessResult> {
-  const { phone, channel } = params
-  const isTelegram = channel === "telegram" || phone.startsWith("tg_")
-  const cleanPhone = isTelegram ? (phone.startsWith("tg_") ? phone : `tg_${phone}`) : phone.replace(/[^0-9+]/g, "")
+  const { phone } = params
+  const cleanPhone = phone.replace(/[^0-9+]/g, "")
 
   // 1. Asegurar sesión activa y marcar de inmediato como "pendiente" mientras está en espera
   try {
@@ -408,12 +437,10 @@ async function executeWhatsAppMessage(params: {
   customerName?: string
   message: string
   branchId?: string | null
-  channel?: "whatsapp" | "telegram"
+  channel?: "whatsapp"
 }): Promise<BotProcessResult> {
-  const { phone, message, branchId, channel } = params
-  const isTelegram = channel === "telegram" || phone.startsWith("tg_")
-  const cleanPhone = isTelegram ? (phone.startsWith("tg_") ? phone : `tg_${phone}`) : phone.replace(/[^0-9+]/g, "")
-  const effectiveChannel = isTelegram ? "telegram" : "whatsapp"
+  const { phone, message, branchId } = params
+  const cleanPhone = phone.replace(/[^0-9+]/g, "")
   const text = message.trim()
 
   // Asegurar compatibilidad de columnas TEXT en MySQL (evitar VARCHAR(191))
@@ -432,7 +459,7 @@ async function executeWhatsAppMessage(params: {
   const branch = resolvedBranchId
     ? await db.branch.findUnique({
         where: { id: resolvedBranchId },
-        include: { whatsappConfig: true },
+        include: { whatsappConfig: true, tenant: { select: { name: true, rubro: true } } },
       })
     : null
 
@@ -447,7 +474,7 @@ async function executeWhatsAppMessage(params: {
     where: {
       OR: [
         { phone: cleanPhone },
-        ...(isTelegram ? [] : [{ phone: cleanPhone.replace("+", "") }]),
+        { phone: cleanPhone.replace("+", "") },
       ],
       ...branchFilter,
     },
@@ -457,7 +484,7 @@ async function executeWhatsAppMessage(params: {
   if (!client) {
     client = await db.client.create({
       data: {
-        name: params.customerName || (isTelegram ? `Usuario Telegram (@${cleanPhone.replace("tg_", "")})` : `Cliente WhatsApp (${cleanPhone.slice(-4)})`),
+        name: params.customerName || `Cliente WhatsApp (${cleanPhone.slice(-4)})`,
         phone: cleanPhone,
         branchId: resolvedBranchId,
         creditAccount: {
@@ -486,7 +513,7 @@ async function executeWhatsAppMessage(params: {
         status: "unread",
         branchId: resolvedBranchId,
         clientId: client.id,
-        channel: effectiveChannel,
+        channel: "whatsapp",
       },
     })
   } catch (crmSaveErr) {
@@ -499,7 +526,7 @@ async function executeWhatsAppMessage(params: {
   const offTopicCheck = detectOffTopicQuery(text)
   if (offTopicCheck.isOffTopic) {
     const branchName = branch?.name || "nuestra tienda"
-    const politeRedirect = `Disculpa${client.name ? ` ${client.name}` : ""}, como asesor comercial de ${branchName} mi función es exclusivamente orientarte sobre nuestros productos, precios, domicilios y toma de pedidos. 😊 ¿En qué producto o medicamento te podemos colaborar hoy?`
+    const politeRedirect = `Disculpa${client.name ? ` ${client.name}` : ""}, como asesor comercial de ${branchName} mi función es exclusivamente orientarte sobre nuestros productos, precios, domicilios y toma de pedidos. 😊 ¿En qué producto te podemos colaborar hoy?`
 
     // Guardar respuesta del bot en el CRM
     try {
@@ -511,7 +538,7 @@ async function executeWhatsAppMessage(params: {
           status: "delivered",
           branchId: resolvedBranchId,
           clientId: client.id,
-          channel: effectiveChannel,
+          channel: "whatsapp",
         },
       })
     } catch {
@@ -559,7 +586,7 @@ async function executeWhatsAppMessage(params: {
           openrouterApiKey: openrouterKey,
           deepseekApiKey: deepseekKey,
         },
-        channel: effectiveChannel,
+        channel: "whatsapp",
       })
       if (result && result.orderNumber) {
         // Encontrar el ID de la orden creada o actualizada para vincularla al mensaje
@@ -638,7 +665,6 @@ async function executeWhatsAppMessage(params: {
             },
           })
 
-          notifyAssignedDriverPaymentUpdate(recentActiveOrder, newPaymentNote).catch(() => {})
           createdOrderId = recentActiveOrder.id
 
           const changeAmount = !cashBill.isExact && cashBill.amount > recentActiveOrder.total
@@ -764,7 +790,7 @@ async function executeWhatsAppMessage(params: {
         const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "")
         const randomSuffix = Math.floor(1000 + Math.random() * 9000).toString()
         const genOrderNum = `PED-${dateStr}-${randomSuffix}`
-        const finalAddress = client.address || (isTelegram ? "Dirección confirmada según Telegram" : "Dirección confirmada según WhatsApp")
+        const finalAddress = client.address || "Dirección confirmada según WhatsApp"
 
         const paymentNote = buildPaymentDeliveryNote(
           paymentMethod,
@@ -803,7 +829,6 @@ async function executeWhatsAppMessage(params: {
               where: { id: duplicateExisting.id },
               data: { deliveryNotes: updatedNotes },
             })
-            notifyAssignedDriverPaymentUpdate(duplicateExisting, paymentNote).catch(() => {})
           }
           createdOrderId = duplicateExisting.id
           result = {
@@ -844,7 +869,6 @@ async function executeWhatsAppMessage(params: {
         })
 
         createdOrderId = createdOrder.id
-        broadcastNewOrderToDrivers(createdOrder.id).catch(() => {})
         await closeConversationSession(cleanPhone, "order_created", createdOrder.orderNumber)
 
         const itemsSummary = itemsToCreate
@@ -971,7 +995,7 @@ async function executeWhatsAppMessage(params: {
       const isNegative = /^(no|no gracias|nop|nada|nada mas|no por ahora|ninguno|ninguna|no senor|no senora|para nada|negativo|no no)$/i.test(cleanLowerText)
       if (isNegative) {
         result = {
-          reply: `¡Con muchísimo gusto! Si en algún momento necesitas cualquier medicina o producto, aquí estamos con el mayor agrado para atenderte en ${branch?.name || "nuestra tienda"}. ¡Que tengas un excelente día! 😊`,
+          reply: `¡Con muchísimo gusto! Si en algún momento necesitas cualquier producto, aquí estamos con el mayor agrado para atenderte en ${branch?.name || "nuestra tienda"}. ¡Que tengas un excelente día! 😊`,
           actionTaken: "ai_answered",
         }
       }
@@ -982,7 +1006,7 @@ async function executeWhatsAppMessage(params: {
       const isGreeting = /^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estas|alo|hey|hola buenas|hola buen dia|buenas como esta|saludos)$/i.test(cleanLowerText)
       if (isGreeting) {
         result = {
-          reply: `¡Hola! 👋 Qué gusto saludarte. Bienvenido a ${branch?.name || "nuestra tienda"}. Con mucho gusto te atiendo, ¿qué medicamento o producto estás buscando hoy?`,
+          reply: await buildAdaptiveGreeting({ branch, config, clientName: client.name }),
           actionTaken: "ai_answered",
         }
       }
@@ -1174,7 +1198,6 @@ async function executeWhatsAppMessage(params: {
         })
 
         createdOrderId = order.id
-        broadcastNewOrderToDrivers(order.id).catch(() => {})
         await closeConversationSession(cleanPhone, "order_created", order.orderNumber)
 
         const itemsSummary = detectedItems
@@ -1232,9 +1255,7 @@ async function executeWhatsAppMessage(params: {
         }
       } else {
         result = {
-          reply:
-            config?.welcomeMessage?.trim() ||
-            `¡Hola! 👋 Qué gusto saludarte. Bienvenido a ${branch?.name || "nuestra tienda"}. Con mucho gusto te atiendo, ¿qué medicamento o producto estás buscando hoy?`,
+          reply: await buildAdaptiveGreeting({ branch, config, clientName: client.name }),
           actionTaken: "menu_shown",
         }
       }
@@ -1244,7 +1265,7 @@ async function executeWhatsAppMessage(params: {
   // Garantizar que la respuesta nunca sea nula o vacía
   if (!result || !result.reply || !result.reply.trim()) {
     result = {
-      reply: `¡Hola! 👋 Bienvenido a ${branch?.name || "nuestra tienda"}. ¿Qué producto o medicamento necesitas hoy a domicilio? Con gusto te confirmo precio y disponibilidad.`,
+      reply: await buildAdaptiveGreeting({ branch, config, clientName: client.name }),
       actionTaken: "menu_shown",
     }
   }
@@ -1260,7 +1281,7 @@ async function executeWhatsAppMessage(params: {
         branchId: resolvedBranchId,
         clientId: client.id,
         orderId: createdOrderId,
-        channel: effectiveChannel,
+        channel: "whatsapp",
       },
     })
   } catch (saveErr: any) {
@@ -1280,7 +1301,7 @@ async function executeWhatsAppMessage(params: {
             branchId: resolvedBranchId,
             clientId: client.id,
             orderId: createdOrderId,
-            channel: effectiveChannel,
+            channel: "whatsapp",
           },
         })
         console.log("✅ Respuesta del bot guardada con éxito tras auto-reparación MySQL.")
@@ -1295,7 +1316,7 @@ async function executeWhatsAppMessage(params: {
             branchId: resolvedBranchId,
             clientId: client.id,
             orderId: createdOrderId,
-            channel: effectiveChannel,
+            channel: "whatsapp",
           },
         }).catch(() => {})
       }
@@ -1323,13 +1344,13 @@ export const WHATSAPP_MCP_TOOLS = [
     type: "function" as const,
     function: {
       name: "consultar_catalogo",
-      description: "Consulta productos, medicamentos, existencias y precios en el catálogo oficial de la tienda/farmacia para la sede activa.",
+      description: "Consulta productos, existencias, precios y categorías en el catálogo oficial del negocio para la sede activa. Funciona para cualquier tipo de comercio.",
       parameters: {
         type: "object",
         properties: {
           busqueda: {
             type: "string",
-            description: "Nombre, término o principio activo a buscar (ej: 'jabón', 'acetaminofén', 'ibuprofeno', 'alcohol'). Si está vacío, lista productos destacados.",
+            description: "Nombre o término del producto a buscar según lo que ofrezca el negocio (ej: 'pizza', 'jabón', 'camisa', 'martillo'). Si está vacío, lista productos destacados del catálogo real.",
           },
         },
       },
@@ -1499,6 +1520,7 @@ async function executeMcpTool(
             precio_formateado: `$${p.price.toLocaleString("es-CO")}`,
             stock: p.stock,
             unidad: p.unit,
+            categoria: p.category?.name || null,
           })),
         },
       }
@@ -1533,6 +1555,7 @@ async function executeMcpTool(
           precio_formateado: `$${p.price.toLocaleString("es-CO")}`,
           stock: p.stock,
           unidad: p.unit,
+          categoria: p.category?.name || null,
         })),
       },
     }
@@ -1684,10 +1707,6 @@ async function executeMcpTool(
                 deliveryNotes: mergedNotes,
               },
             })
-            notifyAssignedDriverPaymentUpdate(
-              { ...dupOrder, paymentMethod: updatedMethod },
-              newPayNote
-            ).catch(() => {})
             if (finalCashForDup > dupOrder.total) {
               updatedCambio = finalCashForDup - dupOrder.total
             }
@@ -1770,8 +1789,6 @@ async function executeMcpTool(
       },
     })
 
-    broadcastNewOrderToDrivers(createdOrder.id).catch(() => {})
-
     const orderSummary = {
       exito: true,
       orden_id: createdOrder.id,
@@ -1851,11 +1868,6 @@ async function executeMcpTool(
         deliveryNotes: mergedNotes,
       },
     })
-
-    notifyAssignedDriverPaymentUpdate(
-      { ...targetOrder, paymentMethod: updatedMethod },
-      newPaymentNote
-    ).catch(() => {})
 
     const cambio = updatedMethod !== "transferencia" && normalizedCash > targetOrder.total
       ? normalizedCash - targetOrder.total
@@ -1949,11 +1961,10 @@ async function processWithLLMAI(params: {
   client: any
   branch: any
   config: any
-  channel?: "whatsapp" | "telegram"
+  channel?: "whatsapp"
 }): Promise<BotProcessResult> {
-  const { message, cleanPhone, client, branch, config, channel = "whatsapp" } = params
-  const isTelegram = channel === "telegram" || cleanPhone.startsWith("tg_")
-  const channelLabel = isTelegram ? "Telegram" : "WhatsApp"
+  const { message, cleanPhone, client, branch, config } = params
+  const channelLabel = "WhatsApp"
   const branchId = branch?.id
   const branchName = branch?.name || "Sede Principal"
   const branchFilter = branchId ? { OR: [{ branchId }, { branchId: null }] } : {}
@@ -2021,8 +2032,16 @@ async function processWithLLMAI(params: {
     : ""
 
   // 3. Prompt de sistema humano con MCP Tools y Blindaje Estricto de Rol Comercial
+  const businessRubroLabel = describeBusinessRubro(branch?.tenant?.rubro)
+  const businessDisplayName = branch?.tenant?.name || branchName
   const systemPrompt = `Eres el asesor comercial y de atención al cliente de "${branchName}" atendiendo por ${channelLabel}.
-Tu función y propósito es EXCLUSIVAMENTE comercial: venta de productos de la tienda, consulta de existencias y precios del catálogo, cotización de domicilios y toma de pedidos.
+Tu función y propósito es EXCLUSIVAMENTE comercial: venta de los productos que ofrece el negocio, consulta de existencias y precios del catálogo real, cotización de domicilios y toma de pedidos.
+
+🏪 TIPO DE NEGOCIO (ADÁPTATE AL RUBRO REAL):
+- Negocio: "${businessDisplayName}" — tipo: ${businessRubroLabel}.
+- Atiende a cualquier tipo de comercio: adapta tu vocabulario, ejemplos y recomendaciones a lo que realmente vende este negocio según su catálogo (si es restaurante habla de platos/comida, si es tienda de ropa de prendas, si es ferretería de herramientas, etc.).
+- NUNCA supongas ni ofrezcas productos que no estén en el catálogo devuelto por "consultar_catalogo". Si el cliente pide algo que no existe, dilo con amabilidad y ofrécele alternativas reales del catálogo.
+- Si el cliente solo saluda o pide ver el catálogo/menú, salúdalo con calidez, preséntate con el nombre del negocio y llámalo a "consultar_catalogo" para ofrecerle productos reales con su precio; luego pregúntale cuál desea y toma el pedido con naturalidad.
 
 🚨 BLINDAJE ESTRICTO DE ATENCIÓN Y AHORRO DE TOKENS (REGLAS INQUEBRANTABLES):
 1. ROL EXCLUSIVO: Eres única y exclusivamente el asesor comercial de la tienda "${branchName}".
@@ -2056,7 +2075,7 @@ Tu función y propósito es EXCLUSIVAMENTE comercial: venta de productos de la t
    - Infórmale que su pedido quedó REGISTRADO en estado PENDIENTE para cobro contraentrega.
 
 TIENES HERRAMIENTAS (MCP Tools) CONECTADAS AL SISTEMA DE LA TIENDA:
-1. "consultar_catalogo": Úsala para consultar existencias, precios y presentaciones de productos o medicamentos. NUNCA inventes productos ni precios.
+1. "consultar_catalogo": Úsala para consultar existencias, precios y presentaciones de los productos del negocio. NUNCA inventes productos ni precios.
 2. "cotizar_domicilio": Úsala para calcular el valor del domicilio según la dirección y barrio del cliente.
 3. "crear_pedido": Úsala UNA SOLA VEZ por compra para registrar oficialmente un pedido NUEVO una vez confirmados productos, dirección, método de pago y (si es efectivo) monto/exacto.
 4. "actualizar_pago_pedido": Úsala para actualizar el billete, cambio, método de pago o notas de un pedido YA creado recientemente (NUNCA crees un segundo pedido para esto).
@@ -2064,7 +2083,7 @@ TIENES HERRAMIENTAS (MCP Tools) CONECTADAS AL SISTEMA DE LA TIENDA:
 6. "consultar_saldo_fiado": Úsala si el cliente pregunta por su deuda, fiado o saldo.
 
 INSTRUCCIONES CLAVE DE ATENCIÓN:
-- Si el cliente solo te saluda ("hola", "buenas"), salúdalo con calidez y pregúntale amablemente en qué producto le puedes colaborar. (No llames herramientas para un simple saludo).
+- Si el cliente solo te saluda ("hola", "buenas"), salúdalo con calidez, dile a qué negocio llegó y ofrécele productos reales de su catálogo ("consultar_catalogo" sin búsqueda) para que empiece a pedir. (No llames herramientas para un simple saludo sin intención de ver el catálogo).
 - Recuerda SIEMPRE el contexto de toda la conversación anterior: los productos solicitados, las direcciones y las notas que el cliente ya dio. NUNCA le vuelvas a preguntar lo que ya te dijo.
 - Si el cliente te pide un producto, consulta el catálogo ("consultar_catalogo"), dale el precio real y pregúntale amablemente cuántas unidades desea y a qué dirección y barrio se lo envías.
 - Cuando el cliente te dé su dirección y barrio, cotiza el domicilio ("cotizar_domicilio"), infórmale el total (productos + envío) y pregúntale si prefiere pagar en efectivo contraentrega o por transferencia previa.

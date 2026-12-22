@@ -182,7 +182,7 @@ export async function PATCH(
       }
     }
 
-    // Notificación transaccional automática directa al cliente (WhatsApp o Telegram, sin costo de IA)
+    // Notificación transaccional automática directa al cliente (WhatsApp, sin costo de IA)
     if (rawStatus && rawStatus !== order.status) {
       notifyCustomerOrderStatus({
         orderId: updated.id,

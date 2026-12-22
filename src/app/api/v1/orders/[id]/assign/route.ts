@@ -4,7 +4,6 @@ import { getSession, logAudit } from "@/lib/auth"
 import { verifyEntityBranchAccess } from "@/lib/branch"
 import { apiSuccess, apiError } from "@/lib/api-response"
 import { notifyCustomerOrderStatus } from "@/lib/order-notifications"
-import { notifyDriverAssignedOrder } from "@/lib/telegram-driver"
 
 export const dynamic = "force-dynamic"
 
@@ -147,7 +146,7 @@ export async function POST(
       detail: `Repartidor ${driverName} asignado al pedido ${order.orderNumber}`,
     })
 
-    // Notificar al cliente que ya tiene repartidor asignado (Telegram o WhatsApp, sin IA)
+    // Notificar al cliente que ya tiene repartidor asignado (WhatsApp, sin IA)
     if (dispatchNow && order.status !== "en_camino") {
       notifyCustomerOrderStatus({
         orderId: updated.id,
@@ -161,11 +160,6 @@ export async function POST(
         customMessage: `🛵 *¡Repartidor asignado!*\n\nHola ${updated.customerName || "Cliente"}, tu pedido *#${updated.orderNumber}* fue asignado al repartidor *${driverName}*. Pronto saldrá en camino.`,
       }).catch(() => {})
     }
-
-    // Notificar al domiciliario asignado vía Telegram (si tiene cuenta vinculada)
-    notifyDriverAssignedOrder(updated.id).catch((err) => {
-      console.warn("[Assign Order]: Error notificando al domiciliario vía Telegram:", err)
-    })
 
     return apiSuccess({
       order: updated,

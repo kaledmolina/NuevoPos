@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic"
 
 export interface ConversationItem {
   phone: string
-  channel: "whatsapp" | "telegram"
+  channel: "whatsapp"
   session?: {
     status: "abierta" | "pendiente" | "cerrada"
     openedAt: string
@@ -261,13 +261,12 @@ export async function GET(req: NextRequest) {
           }
         : null
 
-      const isTelegram = phone.startsWith("tg_") || (lastMsg as any)?.channel === "telegram"
       const lastCustomerMsg = data.messages.find((m) => m.sender === "customer")
-      const careWindow = isTelegram ? undefined : calculateCareWindow(lastCustomerMsg?.createdAt)
+      const careWindow = calculateCareWindow(lastCustomerMsg?.createdAt)
 
       conversations.push({
         phone,
-        channel: isTelegram ? "telegram" : "whatsapp",
+        channel: "whatsapp",
         careWindow,
         client: data.client
           ? {
@@ -346,17 +345,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "El teléfono es requerido" }, { status: 400 })
     }
 
-    const isTelegram = String(phone).startsWith("tg_")
-    const cleanPhone = isTelegram ? String(phone) : String(phone).replace(/[^0-9+]/g, "")
+    const cleanPhone = String(phone).replace(/[^0-9+]/g, "")
     const numericPhone = cleanPhone.replace("+", "")
 
-    // Buscar configuración de la sede para credenciales de Meta / Telegram
+    // Buscar configuración de la sede para credenciales de Meta
     const config = branchId
       ? await db.whatsAppConfig.findUnique({ where: { branchId } })
       : await db.whatsAppConfig.findFirst()
 
     // 1. RESTRICCIÓN DE POLÍTICA OFICIAL DE META PARA WHATSAPP
-    // Si no es Telegram y no se está enviando una plantilla oficial:
+    // Si no se está enviando una plantilla oficial:
     let isTemplateDispatch = Boolean(templateId || templateName)
     let metaTemplateToUse: { name: string; language: string; content: string } | null = null
 
@@ -386,7 +384,7 @@ export async function POST(req: NextRequest) {
       isTemplateDispatch = true
     }
 
-    if (!isTelegram && !isTemplateDispatch) {
+    if (!isTemplateDispatch) {
       // Verificar si la ventana de 24 horas del cliente está activa
       const lastCustomerMsg = await db.whatsAppMessage.findFirst({
         where: {
@@ -419,31 +417,15 @@ export async function POST(req: NextRequest) {
     // Buscar cliente asociado
     const client = await db.client.findFirst({
       where: {
-        OR: [
-          { phone: cleanPhone },
-          ...(isTelegram ? [] : [{ phone: numericPhone }]),
-        ],
+        OR: [{ phone: cleanPhone }, { phone: numericPhone }],
         ...(branchId ? { branchId } : {}),
       },
     })
 
-    // Despachar a Telegram o Meta Cloud API
+    // Despachar por Meta Cloud API
     let metaDispatchError: string | null = null
 
-    if (isTelegram) {
-      const tgToken = config?.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN
-      if (tgToken) {
-        const chatId = cleanPhone.replace("tg_", "")
-        await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: finalText,
-          }),
-        }).catch((e) => console.error("[Telegram Dispatch Error]:", e))
-      }
-    } else {
+    {
       const rawToken = config?.metaAccessToken || process.env.WHATSAPP_ACCESS_TOKEN
       const phoneId = config?.metaPhoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID
       const token = rawToken ? rawToken.replace(/[\u2022\u2023\u25E6\u2043\u2219•]/g, "").trim() : ""
@@ -539,7 +521,7 @@ export async function POST(req: NextRequest) {
         status: "sent",
         branchId: branchId || null,
         clientId: client?.id || null,
-        channel: isTelegram ? "telegram" : "whatsapp",
+        channel: "whatsapp",
       },
     })
 
@@ -569,9 +551,8 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "El teléfono es requerido" }, { status: 400 })
     }
 
-    const isTelegram = String(phone).startsWith("tg_")
-    const cleanPhone = isTelegram ? String(phone) : String(phone).replace(/[^0-9+]/g, "")
-    const altPhone = isTelegram ? cleanPhone : cleanPhone.replace("+", "")
+    const cleanPhone = String(phone).replace(/[^0-9+]/g, "")
+    const altPhone = cleanPhone.replace("+", "")
 
     // 1. Eliminar todos los mensajes asociados a este teléfono
     const deletedMsgs = await db.whatsAppMessage.deleteMany({

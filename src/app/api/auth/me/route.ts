@@ -29,6 +29,8 @@ export async function GET(req: NextRequest) {
           select: {
             id: true,
             name: true,
+            slug: true,
+            rubro: true,
             status: true,
             ownerName: true,
             ownerEmail: true,
@@ -84,6 +86,7 @@ export async function GET(req: NextRequest) {
         isPrimary: user.isPrimary,
         tenantId: user.tenantId,
         tenantName: user.tenant?.name ?? null,
+        tenantSlug: user.tenant?.slug ?? null,
         tenantOwnerName: ownerName,
         tenantOwnerEmail: ownerEmail,
         allowedBranchIds,

@@ -10,12 +10,11 @@ interface NotifyOrderStatusOptions {
 
 /**
  * Envía una notificación transaccional automática y gratuita (sin gastar tokens de IA)
- * al cliente a través de su canal de mensajería (Telegram o WhatsApp)
- * cuando el pedido cambia de estado en el POS.
+ * al cliente a través de WhatsApp cuando el pedido cambia de estado en el POS.
  */
 export async function notifyCustomerOrderStatus(options: NotifyOrderStatusOptions): Promise<{
   notified: boolean
-  channel?: "telegram" | "whatsapp"
+  channel?: "whatsapp"
   error?: string
 }> {
   const { orderId, newStatus, oldStatus, cancelReason, customMessage } = options
@@ -38,8 +37,7 @@ export async function notifyCustomerOrderStatus(options: NotifyOrderStatusOption
     }
 
     const cleanPhone = order.customerPhone.trim()
-    const isTelegram = cleanPhone.startsWith("tg_")
-    const channel = isTelegram ? "telegram" : "whatsapp"
+    const channel = "whatsapp" as const
     const customerName = order.customerName ? order.customerName.trim() : "Cliente"
     const orderNumber = order.orderNumber
     const totalFormatted = `$${Number(order.total || 0).toLocaleString("es-CO")}`
@@ -111,47 +109,24 @@ export async function notifyCustomerOrderStatus(options: NotifyOrderStatusOption
       ? await db.whatsAppConfig.findUnique({ where: { branchId: order.branchId } })
       : null
 
-    // 3. Despachar mensaje por Telegram Bot API o Meta WhatsApp API
-    if (isTelegram) {
-      const tgToken = config?.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN
-      if (tgToken) {
-        const chatId = cleanPhone.replace("tg_", "")
-        const tgRes = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: messageText,
-          }),
-        }).catch((err) => {
-          console.error("[Telegram Auto-Notification Error]:", err)
-          return null
-        })
-
-        if (!tgRes || !tgRes.ok) {
-          const errBody = tgRes ? await tgRes.text().catch(() => "") : ""
-          console.warn("[Telegram Dispatch Warning]:", errBody)
-        }
-      }
-    } else {
-      const token = config?.metaAccessToken || process.env.WHATSAPP_ACCESS_TOKEN
-      const phoneId = config?.metaPhoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID
-      if (token && phoneId) {
-        const targetNumber = cleanPhone.replace("+", "")
-        await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            messaging_product: "whatsapp",
-            to: targetNumber,
-            type: "text",
-            text: { body: messageText },
-          }),
-        }).catch((err) => console.error("[WhatsApp Auto-Notification Error]:", err))
-      }
+    // 3. Despachar mensaje por Meta WhatsApp API
+    const token = config?.metaAccessToken || process.env.WHATSAPP_ACCESS_TOKEN
+    const phoneId = config?.metaPhoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID
+    if (token && phoneId) {
+      const targetNumber = cleanPhone.replace("+", "")
+      await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: targetNumber,
+          type: "text",
+          text: { body: messageText },
+        }),
+      }).catch((err) => console.error("[WhatsApp Auto-Notification Error]:", err))
     }
 
     return { notified: true, channel }

@@ -66,8 +66,6 @@ export interface DriverSettlementBucket {
   driverId: string | null
   driverName: string
   driverPhone: string | null
-  telegramUsername: string | null
-  telegramConnected: boolean
   isStaffDomiciliario: boolean
   unsettledCashOrders: SettlementOrderSummary[]
   unsettledCashCount: number
@@ -171,8 +169,6 @@ export async function buildDriverSettlementReport(params: {
         id: true,
         name: true,
         phone: true,
-        telegramUsername: true,
-        telegramChatId: true,
         allowedBranchIds: true,
       },
       orderBy: { name: "asc" },
@@ -240,8 +236,6 @@ export async function buildDriverSettlementReport(params: {
       driverId: string | null
       driverName: string
       driverPhone?: string | null
-      telegramUsername?: string | null
-      telegramConnected?: boolean
       isStaffDomiciliario?: boolean
     }
   ): DriverSettlementBucket => {
@@ -252,8 +246,6 @@ export async function buildDriverSettlementReport(params: {
       driverId: opts.driverId,
       driverName: opts.driverName,
       driverPhone: opts.driverPhone || null,
-      telegramUsername: opts.telegramUsername || null,
-      telegramConnected: Boolean(opts.telegramConnected),
       isStaffDomiciliario: Boolean(opts.isStaffDomiciliario),
       unsettledCashOrders: [],
       unsettledCashCount: 0,
@@ -283,8 +275,6 @@ export async function buildDriverSettlementReport(params: {
       driverId: d.id,
       driverName: d.name,
       driverPhone: d.phone,
-      telegramUsername: d.telegramUsername,
-      telegramConnected: Boolean(d.telegramChatId),
       isStaffDomiciliario: true,
     })
   }
@@ -320,8 +310,6 @@ export async function buildDriverSettlementReport(params: {
       driverId: o.deliveryDriverId || null,
       driverName: staffMatch?.name || o.deliveryDriverName || "Sin Conductor Asignado",
       driverPhone: staffMatch?.phone || o.deliveryDriverPhone || null,
-      telegramUsername: staffMatch?.telegramUsername || null,
-      telegramConnected: Boolean(staffMatch?.telegramChatId),
       isStaffDomiciliario: Boolean(staffMatch),
     })
 

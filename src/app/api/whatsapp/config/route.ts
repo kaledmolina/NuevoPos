@@ -77,7 +77,6 @@ export async function GET(req: NextRequest) {
       hasDeepSeekKey: !!effectiveDeepSeekKey,
       hasOpenRouterKey: !!effectiveOpenRouterKey,
       hasMetaToken: !!effectiveMetaToken,
-      hasTelegramToken: !!config.telegramBotToken,
       deepseekApiKeyMasked: effectiveDeepSeekKey
         ? `${effectiveDeepSeekKey.slice(0, 5)}••••••••${effectiveDeepSeekKey.slice(-4)}`
         : "",
@@ -86,9 +85,6 @@ export async function GET(req: NextRequest) {
         : "",
       metaAccessTokenMasked: effectiveMetaToken
         ? `${effectiveMetaToken.slice(0, 6)}••••••••${effectiveMetaToken.slice(-4)}`
-        : "",
-      telegramBotTokenMasked: config.telegramBotToken
-        ? `${config.telegramBotToken.slice(0, 6)}••••••••${config.telegramBotToken.slice(-4)}`
         : "",
     }
 
@@ -118,9 +114,6 @@ export async function POST(req: NextRequest) {
       metaPhoneNumberId,
       metaAccessToken,
       metaVerifyToken,
-      telegramBotToken,
-      telegramBotUsername,
-      telegramEnabled,
       aiProvider,
       deepseekApiKey,
       deepseekModel,
@@ -145,8 +138,6 @@ export async function POST(req: NextRequest) {
       phoneNumber: phoneNumber ?? null,
       metaPhoneNumberId: metaPhoneNumberId ?? null,
       metaVerifyToken: metaVerifyToken || "omnipos_verify_token_2026",
-      telegramBotUsername: telegramBotUsername ?? null,
-      telegramEnabled: Boolean(telegramEnabled),
       aiProvider: aiProvider || "deepseek",
       deepseekModel: deepseekModel || "deepseek-chat",
       openrouterModel: (openrouterModel && String(openrouterModel).endsWith(":free") && openrouterModel !== "openrouter/free")
@@ -179,13 +170,6 @@ export async function POST(req: NextRequest) {
         dataToUpdate.metaAccessToken = null
       } else if (!metaAccessToken.includes("••••")) {
         dataToUpdate.metaAccessToken = metaAccessToken.trim()
-      }
-    }
-    if (telegramBotToken !== undefined) {
-      if (telegramBotToken === "") {
-        dataToUpdate.telegramBotToken = null
-      } else if (!telegramBotToken.includes("••••")) {
-        dataToUpdate.telegramBotToken = telegramBotToken.trim()
       }
     }
 
@@ -234,9 +218,8 @@ export async function POST(req: NextRequest) {
         hasDeepSeekKey: !!updated.deepseekApiKey,
         hasOpenRouterKey: !!updated.openrouterApiKey,
         hasMetaToken: !!updated.metaAccessToken,
-        hasTelegramToken: !!updated.telegramBotToken,
       },
-      message: "Configuración omnicanal (WhatsApp, Telegram e IA) guardada exitosamente.",
+      message: "Configuración de WhatsApp e IA guardada exitosamente.",
     })
   } catch (error) {
     console.error("[WhatsApp Config POST Error]:", error)

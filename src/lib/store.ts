@@ -59,6 +59,7 @@ interface AppState {
   isDemo: boolean
   tenantId: string | null
   tenantName: string | null
+  tenantSlug: string | null
   tenantOwnerName: string | null
   tenantOwnerEmail: string | null
   allowedBranchIds: string[]
@@ -137,6 +138,7 @@ export const useAppStore = create<AppState>()(
       isDemo: false,
       tenantId: null,
       tenantName: null,
+      tenantSlug: null,
       tenantOwnerName: null,
       tenantOwnerEmail: null,
       allowedBranchIds: [],
@@ -198,6 +200,7 @@ export const useAppStore = create<AppState>()(
                 isDemo?: boolean
                 tenantId?: string | null
                 tenantName?: string | null
+                tenantSlug?: string | null
                 tenantOwnerName?: string | null
                 tenantOwnerEmail?: string | null
                 allowedBranchIds?: string[]
@@ -234,6 +237,7 @@ export const useAppStore = create<AppState>()(
               isDemo: Boolean(authData.user.isDemo),
               tenantId: authData.user.tenantId ?? null,
               tenantName: authData.user.tenantName ?? null,
+              tenantSlug: authData.user.tenantSlug ?? null,
               tenantOwnerName: authData.user.tenantOwnerName ?? null,
               tenantOwnerEmail: authData.user.tenantOwnerEmail ?? null,
               allowedBranchIds: allowedIds,
@@ -256,6 +260,7 @@ export const useAppStore = create<AppState>()(
           isDemo: false,
           tenantId: null,
           tenantName: null,
+          tenantSlug: null,
           tenantOwnerName: null,
           tenantOwnerEmail: null,
           allowedBranchIds: [],
@@ -275,6 +280,7 @@ export const useAppStore = create<AppState>()(
             isPrimary?: boolean
             tenantId?: string | null
             tenantName?: string | null
+            tenantSlug?: string | null
             tenantOwnerName?: string | null
             tenantOwnerEmail?: string | null
             allowedBranchIds?: string[]
@@ -305,6 +311,7 @@ export const useAppStore = create<AppState>()(
           isDemo: Boolean(data.isDemo),
           tenantId: data.user.tenantId ?? null,
           tenantName: data.user.tenantName ?? null,
+          tenantSlug: data.user.tenantSlug ?? null,
           tenantOwnerName: data.user.tenantOwnerName ?? null,
           tenantOwnerEmail: data.user.tenantOwnerEmail ?? null,
           allowedBranchIds: allowedIds,
@@ -339,6 +346,7 @@ export const useAppStore = create<AppState>()(
           isDemo: false,
           tenantId: null,
           tenantName: null,
+          tenantSlug: null,
           tenantOwnerName: null,
           tenantOwnerEmail: null,
           allowedBranchIds: [],
