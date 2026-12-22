@@ -1366,7 +1366,7 @@ async function executeWhatsAppMessage(params: {
 
     // Regla 3.5: El cliente llega desde el catálogo público con productos seleccionados
     // ("estoy interesado en los productos X y Y"): confirmar selección y pedir dirección y pago.
-    const isCatalogInterestMessage = /estoy interesado|interesado en|desde el cat[aá]logo|cat[aá]logo en l[ií]nea|mi carrito/i.test(cleanLowerText)
+    const isCatalogInterestMessage = /estoy interesado|interesado en|desde el cat[aá]logo|mi carrito/i.test(cleanLowerText)
     if (!result && isCatalogInterestMessage) {
       const availableProds = await db.product.findMany({
         where: { active: true, stock: { gt: 0 }, ...branchFilter },
@@ -1404,6 +1404,27 @@ async function executeWhatsAppMessage(params: {
             branchFilter,
             clientName: client.name,
           }),
+          actionTaken: "menu_shown",
+        }
+      }
+    }
+
+    // Regla 3.6: El cliente pide el catálogo por enlace, web o página
+    if (!result) {
+      const wantsCatalogLink =
+        /\b(link|enlace|url|web|sitio\s+web|internet|online|pagina|portal)\b/i.test(cleanLowerText) ||
+        /\b(catalogo|productos|precios)\b.*\b(virtual|digital|por\s+internet|por\s+la\s+web|en\s+linea)\b/i.test(cleanLowerText) ||
+        /\b(manda(?:me|nos)?|pasa(?:me|nos)?|envia(?:me|nos)?|comparte(?:me|nos)?|tienes|tienen|manejan)\b.*\b(link|enlace|web|pagina|url)\b/i.test(cleanLowerText)
+
+      if (wantsCatalogLink) {
+        result = {
+          reply: catalogUrl
+            ? `¡Claro! 🛒 Este es el enlace a nuestro catálogo de *${branch?.name || "nuestra tienda"}*:\n\n${catalogUrl}\n\nAhí puedes ver todos los productos, precios y armar tu pedido. Si prefieres, dime qué producto buscas y te confirmo disponibilidad y precio. 😊`
+            : await buildCategorizedCatalogMessage({
+                branch,
+                branchFilter,
+                clientName: client.name,
+              }),
           actionTaken: "menu_shown",
         }
       }
@@ -2253,7 +2274,7 @@ Tu función y propósito es EXCLUSIVAMENTE comercial: venta de los productos que
 - Atiende a cualquier tipo de comercio: adapta tu vocabulario, ejemplos y recomendaciones a lo que realmente vende este negocio según su catálogo (si es restaurante habla de platos/comida, si es tienda de ropa de prendas, si es ferretería de herramientas, etc.).
 - NUNCA supongas ni ofrezcas productos que no estén en el catálogo devuelto por "consultar_catalogo". Si el cliente pide algo que no existe, dilo con amabilidad y ofrécele alternativas reales del catálogo.
 - Si el cliente solo saluda o pide ver el catálogo/menú, salúdalo con calidez, preséntate con el nombre del negocio y llámalo a "consultar_catalogo" para ofrecerle productos reales con su precio; luego pregúntale cuál desea y toma el pedido con naturalidad.
-${catalogUrl ? `- CATÁLOGO EN EL CHAT: Cuando el cliente pregunte qué productos tenemos, pida ver el catálogo/menú, no sepa qué pedir o pregunte cuál te interesa, consulta primero la herramienta consultar_catalogo. Si el catálogo es pequeño (total_productos <= ${CATALOG_CHAT_MAX_PRODUCTS}), LISTA tú mismo los productos en el chat agrupados por categoría, con el nombre y precio real de cada uno, y al final invítalo a pedir indicando cuáles productos le interesan y en qué cantidad. Si el catálogo es amplio (catalogo_amplio=true o total_productos > ${CATALOG_CHAT_MAX_PRODUCTS}), NO listes todos los productos: comparte el enlace del catálogo completo para que el cliente vea todos los productos y arme su pedido: ${catalogUrl} — y ofrécele confirmar disponibilidad y precio del producto que busque.\n- Si el cliente llega desde el catálogo con un mensaje tipo: estoy interesado en los productos X y Y (con cantidades), tómalo como un pedido en curso: verifica nombres y precios reales con consultar_catalogo, confirma los productos y pídele dirección/barrio y forma de pago para registrar el pedido con crear_pedido.` : ""}
+${catalogUrl ? `- CATÁLOGO EN EL CHAT: Cuando el cliente pregunte qué productos tenemos, pida ver el catálogo/menú, no sepa qué pedir o pregunte cuál te interesa, consulta primero la herramienta consultar_catalogo. Si el catálogo es pequeño (total_productos <= ${CATALOG_CHAT_MAX_PRODUCTS}), LISTA tú mismo los productos en el chat agrupados por categoría, con el nombre y precio real de cada uno, y al final invítalo a pedir indicando cuáles productos le interesan y en qué cantidad. Si el catálogo es amplio (catalogo_amplio=true o total_productos > ${CATALOG_CHAT_MAX_PRODUCTS}), NO listes todos los productos: comparte el enlace del catálogo completo para que el cliente vea todos los productos y arme su pedido: ${catalogUrl} — y ofrécele confirmar disponibilidad y precio del producto que busque.\n- Si el cliente pide el catálogo por enlace, link, web, página o internet, comparte directamente el enlace ${catalogUrl} con un saludo breve, sin listar los productos.\n- Si el cliente llega desde el catálogo con un mensaje tipo: estoy interesado en los productos X y Y (con cantidades), tómalo como un pedido en curso: verifica nombres y precios reales con consultar_catalogo, confirma los productos y pídele dirección/barrio y forma de pago para registrar el pedido con crear_pedido.` : ""}
 
 🚨 BLINDAJE ESTRICTO DE ATENCIÓN Y AHORRO DE TOKENS (REGLAS INQUEBRANTABLES):
 1. ROL EXCLUSIVO: Eres única y exclusivamente el asesor comercial de la tienda "${branchName}".
